@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: EngineerTechLabs.dbadmin
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: EngineerTechLabs
+PublisherUrl: https://github.com/engineertechlabs
+PublisherSupportUrl: https://github.com/engineertechlabs/dbadmin/issues
+PackageName: dbadmin
+PackageUrl: https://github.com/engineertechlabs/dbadmin
+License: GPL-2.0-only
+LicenseUrl: https://github.com/engineertechlabs/dbadmin/blob/main/LICENSE
+ShortDescription: Unified MariaDB/MySQL and PostgreSQL administration platform
+Tags:
+  - database
+  - mariadb
+  - mysql
+  - postgresql
+  - phpmyadmin
+  - sql
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

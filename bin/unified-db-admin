@@ -1,0 +1,193 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+$rootDir = dirname(__DIR__);
+$command = $argv[1] ?? 'help';
+$args = array_slice($argv, 2);
+
+function udaOption(array $args, string $name, ?string $default = null): ?string
+{
+    foreach ($args as $arg) {
+        if (str_starts_with($arg, "--{$name}=")) {
+            return substr($arg, strlen("--{$name}="));
+        }
+    }
+    return $default;
+}
+
+function udaHasFlag(array $args, string $name): bool
+{
+    return in_array("--{$name}", $args, true);
+}
+
+function udaDetectTargetDir(): array
+{
+    $os = PHP_OS_FAMILY; // 'Linux', 'Darwin', 'Windows'
+    $home = getenv('HOME') ?: (getenv('USERPROFILE') ?: sys_get_temp_dir());
+
+    if ($os === 'Windows') {
+        $candidates = [
+            'C:\\xampp\\htdocs' => ['dir' => 'C:\\xampp\\htdocs\\dbadmin', 'mode' => 'xampp'],
+            'C:\\laragon\\www' => ['dir' => 'C:\\laragon\\www\\dbadmin', 'mode' => 'laragon'],
+        ];
+        foreach ($candidates as $base => $info) {
+            if (is_dir($base)) {
+                return $info;
+            }
+        }
+        $localApp = getenv('LOCALAPPDATA') ?: ($home . '\\AppData\\Local');
+        return ['dir' => $localApp . '\\unified-db-admin', 'mode' => 'standalone'];
+    }
+
+    if ($os === 'Darwin') {
+        $candidates = [
+            '/Applications/XAMPP/xamppfiles/htdocs' => ['dir' => '/Applications/XAMPP/xamppfiles/htdocs/dbadmin', 'mode' => 'xampp'],
+            '/opt/homebrew/var/www' => ['dir' => '/opt/homebrew/var/www/dbadmin', 'mode' => 'webroot'],
+            '/usr/local/var/www' => ['dir' => '/usr/local/var/www/dbadmin', 'mode' => 'webroot'],
+        ];
+        foreach ($candidates as $base => $info) {
+            if (is_dir($base)) {
+                return $info;
+            }
+        }
+        return ['dir' => $home . '/Library/Application Support/unified-db-admin', 'mode' => 'standalone'];
+    }
+
+    // Linux / BSD
+    $candidates = [
+        '/opt/lampp/htdocs' => ['dir' => '/opt/lampp/htdocs/dbadmin', 'mode' => 'xampp'],
+        '/var/www/html' => ['dir' => '/var/www/html/dbadmin', 'mode' => 'webroot'],
+    ];
+    foreach ($candidates as $base => $info) {
+        if (is_dir($base) && is_writable($base)) {
+            return $info;
+        }
+    }
+    $xdgData = getenv('XDG_DATA_HOME') ?: ($home . '/.local/share');
+    return ['dir' => $xdgData . '/unified-db-admin', 'mode' => 'standalone'];
+}
+
+function udaCopyTree(string $src, string $dst): void
+{
+    $skip = ['.git', 'vendor', 'node_modules'];
+    $skipStorage = ['logs', 'tmp', 'connections'];
+    if (!is_dir($dst) && !mkdir($dst, 0755, true) && !is_dir($dst)) {
+        throw new \RuntimeException("Cannot create directory: {$dst}");
+    }
+    $items = scandir($src) ?: [];
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..' || in_array($item, $skip, true)) {
+            continue;
+        }
+        $s = $src . DIRECTORY_SEPARATOR . $item;
+        $d = $dst . DIRECTORY_SEPARATOR . $item;
+        if (is_dir($s)) {
+            if (basename($src) === 'storage' && in_array($item, $skipStorage, true)) {
+                if (!is_dir($d)) {
+                    mkdir($d, 0775, true);
+                }
+                continue;
+            }
+            udaCopyTree($s, $d);
+        } else {
+            copy($s, $d);
+        }
+    }
+}
+
+function udaCheckEnv(): int
+{
+    echo "Unified DB Admin — Environment Check (" . PHP_OS_FAMILY . ")\n";
+    echo "PHP version: " . PHP_VERSION . (version_compare(PHP_VERSION, '8.3.0', '>=') ? " [OK]\n" : " [NEED >= 8.3]\n");
+    $required = ['json', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'pdo_pgsql', 'session', 'zlib'];
+    $missing = [];
+    foreach ($required as $ext) {
+        $ok = extension_loaded($ext);
+        echo "  - ext-{$ext}: " . ($ok ? "OK" : "MISSING") . "\n";
+        if (!$ok) {
+            $missing[] = $ext;
+        }
+    }
+    $detected = udaDetectTargetDir();
+    echo "Detected install target ({$detected['mode']}): {$detected['dir']}\n";
+    return empty($missing) && version_compare(PHP_VERSION, '8.3.0', '>=') ? 0 : 1;
+}
+
+switch ($command) {
+    case 'check':
+        exit(udaCheckEnv());
+
+    case 'serve':
+        $host = udaOption($args, 'host', '127.0.0.1') ?: '127.0.0.1';
+        $port = udaOption($args, 'port', '8080') ?: '8080';
+        $publicDir = $rootDir . DIRECTORY_SEPARATOR . 'public';
+        $router = $publicDir . DIRECTORY_SEPARATOR . 'router.php';
+        echo "Starting Unified DB Admin standalone server at http://{$host}:{$port}/\n";
+        echo "Press Ctrl+C to stop.\n";
+        $cmd = sprintf(
+            '%s -S %s:%s -t %s %s',
+            escapeshellarg(PHP_BINARY),
+            escapeshellarg($host),
+            escapeshellarg($port),
+            escapeshellarg($publicDir),
+            escapeshellarg($router)
+        );
+        passthru($cmd, $code);
+        exit((int) $code);
+
+    case 'install':
+        $detected = udaDetectTargetDir();
+        $target = udaOption($args, 'dir', $detected['dir']) ?: $detected['dir'];
+        $mode = udaOption($args, 'dir') ? 'custom' : $detected['mode'];
+        $dryRun = udaHasFlag($args, 'dry-run');
+
+        echo "OS: " . PHP_OS_FAMILY . "\n";
+        echo "Target ({$mode}): {$target}\n";
+
+        if ($dryRun) {
+            echo "[dry-run] No files copied.\n";
+            exit(0);
+        }
+
+        if (realpath($rootDir) !== realpath($target)) {
+            udaCopyTree($rootDir, $target);
+            foreach (['storage', 'storage/logs', 'storage/tmp', 'storage/connections'] as $sub) {
+                $p = $target . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $sub);
+                if (!is_dir($p)) {
+                    mkdir($p, 0775, true);
+                }
+            }
+            echo "Installed Unified DB Admin to: {$target}\n";
+        } else {
+            echo "Source and target are identical ({$target}); skipping copy.\n";
+        }
+
+        if ($mode === 'xampp' || $mode === 'laragon' || $mode === 'webroot') {
+            echo "Web URL (when Apache/web server is running): http://127.0.0.1/dbadmin/\n";
+        } else {
+            echo "No XAMPP/system webroot detected; installed in standalone mode.\n";
+            echo "Start the built-in server anytime with:\n";
+            echo "  php " . escapeshellarg($target . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'unified-db-admin') . " serve\n";
+            echo "Then open: http://127.0.0.1:8080/\n";
+        }
+        exit(0);
+
+    case 'help':
+    default:
+        echo <<<TXT
+Unified DB Admin CLI
+
+Usage:
+  php bin/unified-db-admin <command> [options]
+
+Commands:
+  serve [--host=127.0.0.1] [--port=8080]   Run standalone server (no XAMPP required)
+  install [--dir=<path>] [--dry-run]       Install to OS-appropriate directory
+  check                                    Verify PHP version, extensions, and target path
+  help                                     Show this help message
+
+TXT;
+        exit(0);
+}

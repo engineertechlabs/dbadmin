@@ -1,0 +1,19 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to internal directories and sensitive files
+    RewriteRule ^(app|config|resources|storage|tests)/ - [F,L]
+    RewriteRule ^(composer\.json|README\.md|LICENSE)$ - [F,L]
+
+    # Serve existing static assets from public/assets/
+    RewriteRule ^assets/(.*)$ public/assets/$1 [L]
+    RewriteRule ^favicon\.ico$ public/favicon.ico [L]
+
+    # Route everything else to public/index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ public/index.php [QSA,L]
+
+    # Also route directory root
+    RewriteRule ^$ public/index.php [QSA,L]
+</IfModule>

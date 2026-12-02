@@ -1,0 +1,30 @@
+{
+    "name": "unified-db-admin/dbadmin",
+    "description": "Unified phpMyAdmin-inspired database administration platform for PostgreSQL and MariaDB/MySQL",
+    "type": "project",
+    "license": "GPL-2.0-only",
+    "keywords": ["database", "admin", "mariadb", "mysql", "postgresql", "phpmyadmin", "sql"],
+    "bin": [
+        "bin/unified-db-admin"
+    ],
+    "require": {
+        "php": "^8.3",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-pdo_pgsql": "*",
+        "ext-session": "*",
+        "ext-zlib": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "scripts": {
+        "serve": "php -S 127.0.0.1:8080 -t public public/router.php",
+        "install-app": "php bin/unified-db-admin install"
+    }
+}

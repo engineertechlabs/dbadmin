@@ -1,0 +1,24 @@
+# Runtime & Sensitive Storage
+/storage/connections/.vault.key
+/storage/connections/saved_connections.json
+/storage/connections/app_users.json
+/storage/connections/central_columns.json
+/storage/connections/designer_layouts.json
+/storage/connections/saved_queries.json
+/storage/connections/sql_history.json
+/storage/logs/*.log
+/storage/tmp/*
+!/storage/logs/.gitkeep
+!/storage/tmp/.gitkeep
+
+# Environment & Dependencies
+/.env
+/vendor/
+/node_modules/
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

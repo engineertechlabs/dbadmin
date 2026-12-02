@@ -4,7 +4,7 @@
 .DESCRIPTION
     Automatically offers to install PHP 8.3+ (with user permission) if missing,
     detects XAMPP (C:\xampp\htdocs\dbadmin) or Laragon (C:\laragon\www\dbadmin),
-    or installs into %LOCALAPPDATA%\unified-db-admin when no XAMPP/web server is present.
+    or installs into %LOCALAPPDATA%\dbadmin when no XAMPP/web server is present.
 #>
 param(
     [string]$Dir = "",
@@ -67,18 +67,18 @@ if (-not $PhpExe) {
 }
 
 Write-Host "Using PHP: $PhpExe"
-& $PhpExe "$ScriptDir\bin\unified-db-admin" check
+& $PhpExe "$ScriptDir\bin\dbadmin" check
 
 if ($Dir -ne "") {
-    & $PhpExe "$ScriptDir\bin\unified-db-admin" install "--dir=$Dir"
+    & $PhpExe "$ScriptDir\bin\dbadmin" install "--dir=$Dir"
 } else {
-    & $PhpExe "$ScriptDir\bin\unified-db-admin" install
+    & $PhpExe "$ScriptDir\bin\dbadmin" install
 }
 
-$ShimDir = Join-Path $env:LOCALAPPDATA "unified-db-admin\bin"
+$ShimDir = Join-Path $env:LOCALAPPDATA "dbadmin\bin"
 New-Item -ItemType Directory -Force -Path $ShimDir | Out-Null
-$TargetPath = if ($Dir -ne "") { $Dir } elseif (Test-Path "C:\xampp\htdocs") { "C:\xampp\htdocs\dbadmin" } elseif (Test-Path "C:\laragon\www") { "C:\laragon\www\dbadmin" } else { Join-Path $env:LOCALAPPDATA "unified-db-admin" }
-$BatPath = Join-Path $ShimDir "unified-db-admin.bat"
-"@echo off`r`n`"$PhpExe`" `"$TargetPath\bin\unified-db-admin`" %*" | Set-Content -Path $BatPath -Encoding ASCII
+$TargetPath = if ($Dir -ne "") { $Dir } elseif (Test-Path "C:\xampp\htdocs") { "C:\xampp\htdocs\dbadmin" } elseif (Test-Path "C:\laragon\www") { "C:\laragon\www\dbadmin" } else { Join-Path $env:LOCALAPPDATA "dbadmin" }
+$BatPath = Join-Path $ShimDir "dbadmin.bat"
+"@echo off`r`n`"$PhpExe`" `"$TargetPath\bin\dbadmin`" %*" | Set-Content -Path $BatPath -Encoding ASCII
 Write-Host "Launcher created: $BatPath"
 Write-Host "Run without XAMPP anytime: `"$BatPath`" serve"

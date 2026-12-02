@@ -7,11 +7,11 @@ Thank you for your interest in contributing to **Unified DB Admin**!
 1. Ensure **PHP 8.3+** is installed with `pdo`, `pdo_mysql`, `pdo_pgsql`, `mbstring`, `openssl`, `json`, `session`, and `zlib`.
 2. Clone the repository and run the environment check:
    ```bash
-   php bin/unified-db-admin check
+   php bin/dbadmin check
    ```
 3. Start the standalone local server (no XAMPP required):
    ```bash
-   php bin/unified-db-admin serve --host=127.0.0.1 --port=8080
+   php bin/dbadmin serve --host=127.0.0.1 --port=8080
    ```
 4. Open `http://127.0.0.1:8080/`.
 

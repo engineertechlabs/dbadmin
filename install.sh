@@ -103,11 +103,11 @@ fi
 
 echo "Using PHP: $PHP_BIN"
 
-"$PHP_BIN" "$SCRIPT_DIR/bin/unified-db-admin" check || {
+"$PHP_BIN" "$SCRIPT_DIR/bin/dbadmin" check || {
     echo "Warning: Some recommended PHP extensions are missing (see above)." >&2
 }
 
-"$PHP_BIN" "$SCRIPT_DIR/bin/unified-db-admin" install "${FORWARD_ARGS[@]}"
+"$PHP_BIN" "$SCRIPT_DIR/bin/dbadmin" install "${FORWARD_ARGS[@]}"
 
 BIN_DIR="${HOME}/.local/bin"
 mkdir -p "$BIN_DIR"
@@ -119,13 +119,13 @@ TARGET_DIR="$("$PHP_BIN" -r '
             echo trim(substr($line, strpos($line, ":") + 1));
         }
     }
-' "$SCRIPT_DIR/bin/unified-db-admin")"
+' "$SCRIPT_DIR/bin/dbadmin")"
 
-if [[ -n "$TARGET_DIR" && -f "$TARGET_DIR/bin/unified-db-admin" ]]; then
-    cat > "$BIN_DIR/unified-db-admin" <<EOF
+if [[ -n "$TARGET_DIR" && -f "$TARGET_DIR/bin/dbadmin" ]]; then
+    cat > "$BIN_DIR/dbadmin" <<EOF
 #!/usr/bin/env bash
-exec "$PHP_BIN" "$TARGET_DIR/bin/unified-db-admin" "\$@"
+exec "$PHP_BIN" "$TARGET_DIR/bin/dbadmin" "\$@"
 EOF
-    chmod +x "$BIN_DIR/unified-db-admin"
-    echo "CLI launcher installed at: $BIN_DIR/unified-db-admin"
+    chmod +x "$BIN_DIR/dbadmin"
+    echo "CLI launcher installed at: $BIN_DIR/dbadmin"
 fi

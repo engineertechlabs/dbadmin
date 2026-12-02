@@ -19,23 +19,23 @@ A unified, phpMyAdmin-inspired database administration platform supporting **Mar
 
 - **PHP 8.3+**
 - Required PHP extensions: `json`, `mbstring`, `openssl`, `pdo`, `pdo_mysql`, `pdo_pgsql`, `session`, `zlib`
-- **Web server**: Works **with** XAMPP / Apache / Nginx, **or standalone without XAMPP** using PHP's built-in server (`php bin/unified-db-admin serve`).
+- **Web server**: Works **with** XAMPP / Apache / Nginx, **or standalone without XAMPP** using PHP's built-in server (`php bin/dbadmin serve`).
 
 ---
 
 ## Cross-Platform Installation
 
-Unified DB Admin includes an OS-aware installer (`bin/unified-db-admin`, `install.sh`, `install.ps1`) that automatically detects your OS and installs into the appropriate location:
+Unified DB Admin includes an OS-aware installer (`bin/dbadmin`, `install.sh`, `install.ps1`) that automatically detects your OS and installs into the appropriate location:
 
 | OS | If XAMPP / Webroot Exists | If No XAMPP / Web Server Exists (Standalone) |
 |---|---|---|
-| **Linux** | `/opt/lampp/htdocs/dbadmin` or `/var/www/html/dbadmin` | `~/.local/share/unified-db-admin` |
-| **macOS** | `/Applications/XAMPP/xamppfiles/htdocs/dbadmin` or `/opt/homebrew/var/www/dbadmin` | `~/Library/Application Support/unified-db-admin` |
-| **Windows** | `C:\xampp\htdocs\dbadmin` or `C:\laragon\www\dbadmin` | `%LOCALAPPDATA%\unified-db-admin` |
+| **Linux** | `/opt/lampp/htdocs/dbadmin` or `/var/www/html/dbadmin` | `~/.local/share/dbadmin` |
+| **macOS** | `/Applications/XAMPP/xamppfiles/htdocs/dbadmin` or `/opt/homebrew/var/www/dbadmin` | `~/Library/Application Support/dbadmin` |
+| **Windows** | `C:\xampp\htdocs\dbadmin` or `C:\laragon\www\dbadmin` | `%LOCALAPPDATA%\dbadmin` |
 
 ### Linux & macOS
 ```bash
-chmod +x install.sh bin/unified-db-admin
+chmod +x install.sh bin/dbadmin
 ./install.sh
 ```
 Custom path:
@@ -49,11 +49,13 @@ Custom path:
 ```
 Custom path:
 ```powershell
-.\install.ps1 -Dir "D:\apps\unified-db-admin"
+.\install.ps1 -Dir "D:\apps\dbadmin"
 ```
 
 ### Composer
 ```bash
+composer create-project engineertechlabs/dbadmin
+cd dbadmin
 composer install-app
 ```
 
@@ -64,7 +66,7 @@ composer install-app
 XAMPP is **optional**. On any machine with PHP 8.3+, start the built-in standalone server:
 
 ```bash
-php bin/unified-db-admin serve
+php bin/dbadmin serve
 # or via Composer:
 composer serve
 ```
@@ -73,7 +75,7 @@ Then open `http://127.0.0.1:8080/` in your browser. (`config/app.php` automatica
 
 To check PHP extensions and detected install path before installing:
 ```bash
-php bin/unified-db-admin check
+php bin/dbadmin check
 ```
 
 ---

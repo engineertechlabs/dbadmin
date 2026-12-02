@@ -38,7 +38,7 @@ function udaDetectTargetDir(): array
             }
         }
         $localApp = getenv('LOCALAPPDATA') ?: ($home . '\\AppData\\Local');
-        return ['dir' => $localApp . '\\unified-db-admin', 'mode' => 'standalone'];
+        return ['dir' => $localApp . '\\dbadmin', 'mode' => 'standalone'];
     }
 
     if ($os === 'Darwin') {
@@ -52,7 +52,7 @@ function udaDetectTargetDir(): array
                 return $info;
             }
         }
-        return ['dir' => $home . '/Library/Application Support/unified-db-admin', 'mode' => 'standalone'];
+        return ['dir' => $home . '/Library/Application Support/dbadmin', 'mode' => 'standalone'];
     }
 
     // Linux / BSD
@@ -66,7 +66,7 @@ function udaDetectTargetDir(): array
         }
     }
     $xdgData = getenv('XDG_DATA_HOME') ?: ($home . '/.local/share');
-    return ['dir' => $xdgData . '/unified-db-admin', 'mode' => 'standalone'];
+    return ['dir' => $xdgData . '/dbadmin', 'mode' => 'standalone'];
 }
 
 function udaCopyTree(string $src, string $dst): void
@@ -169,7 +169,7 @@ switch ($command) {
         } else {
             echo "No XAMPP/system webroot detected; installed in standalone mode.\n";
             echo "Start the built-in server anytime with:\n";
-            echo "  php " . escapeshellarg($target . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'unified-db-admin') . " serve\n";
+            echo "  php " . escapeshellarg($target . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'dbadmin') . " serve\n";
             echo "Then open: http://127.0.0.1:8080/\n";
         }
         exit(0);
@@ -180,7 +180,7 @@ switch ($command) {
 Unified DB Admin CLI
 
 Usage:
-  php bin/unified-db-admin <command> [options]
+  php bin/dbadmin <command> [options]
 
 Commands:
   serve [--host=127.0.0.1] [--port=8080]   Run standalone server (no XAMPP required)

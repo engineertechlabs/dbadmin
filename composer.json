@@ -1,11 +1,12 @@
 {
-    "name": "unified-db-admin/dbadmin",
+    "name": "engineertechlabs/dbadmin",
     "description": "Unified phpMyAdmin-inspired database administration platform for PostgreSQL and MariaDB/MySQL",
     "type": "project",
     "license": "GPL-2.0-only",
+    "homepage": "https://github.com/engineertechlabs/dbadmin",
     "keywords": ["database", "admin", "mariadb", "mysql", "postgresql", "phpmyadmin", "sql"],
     "bin": [
-        "bin/unified-db-admin"
+        "bin/dbadmin"
     ],
     "require": {
         "php": "^8.3",
@@ -25,6 +26,6 @@
     },
     "scripts": {
         "serve": "php -S 127.0.0.1:8080 -t public public/router.php",
-        "install-app": "php bin/unified-db-admin install"
+        "install-app": "php bin/dbadmin install"
     }
 }

@@ -80,18 +80,12 @@ php bin/dbadmin check
 
 ---
 
-## Preconfigured Local Servers
+## Server Connections
 
-Defined in [`config/connections.php`](config/connections.php) (passwords are never stored in config):
+[`config/connections.php`](config/connections.php) starts empty as a clean template (no hardcoded servers or passwords).
 
-| ID | Name | Driver | Host | Port | Default DB |
-|---|---|---|---|---|---|
-| `xampp-mariadb` | XAMPP MariaDB | `mariadb` | `127.0.0.1` | `3306` | `""` |
-| `system-mariadb` | System MariaDB | `mariadb` | `127.0.0.1` | `3307` | `""` |
-| `postgres-main` | PostgreSQL Main | `pgsql` | `127.0.0.1` | `5432` | `postgres` |
-| `postgres-bb-studio` | BB-Studio PostgreSQL | `pgsql` | `127.0.0.1` | `47820` | `bb_studio` |
-
-Additional servers can be registered anytime through the **Connections** page (`/connections`).
+- On first launch, choose **+ Add New Server...** in the server dropdown (or visit `/connections`) to register your MariaDB / MySQL or PostgreSQL servers.
+- Alternatively, create a gitignored `config/connections.local.php` returning an array of server definitions.
 
 ---
 

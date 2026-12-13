@@ -1,4 +1,5 @@
 # Runtime & Sensitive Storage
+/config/connections.local.php
 /storage/connections/.vault.key
 /storage/connections/saved_connections.json
 /storage/connections/app_users.json

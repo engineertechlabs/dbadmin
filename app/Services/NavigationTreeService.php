@@ -24,6 +24,7 @@ final class NavigationTreeService
         string $activeSchema = '',
         string $filter = ''
     ): array {
+        $this->dbManager->autoConnectSavedServers();
         $servers = $this->dbManager->getAllServers();
         $filterLower = mb_strtolower(trim($filter));
         $nodes = [];

@@ -20,6 +20,13 @@
         </tr>
         </thead>
         <tbody>
+        <?php if (empty($servers)): ?>
+            <tr>
+                <td colspan="6" class="text-center text-muted py-3">
+                    No database servers configured yet. Add your first server below.
+                </td>
+            </tr>
+        <?php else: ?>
         <?php foreach ($servers as $id => $srv): ?>
             <tr>
                 <td class="fw-bold"><?= $e($srv['name']) ?></td>
@@ -46,18 +53,19 @@
                 </td>
             </tr>
         <?php endforeach; ?>
+        <?php endif; ?>
         </tbody>
     </table>
 </div>
 
-<div class="card">
+<div id="add-server" class="card<?= !empty($focusNew) ? ' border-primary' : '' ?>">
     <div class="card-header py-2 fw-bold">Add / Save Connection Profile</div>
     <div class="card-body">
         <form id="uda_conn_form" method="post" action="<?= $e($baseUrl) ?>/connections/save" class="row g-3">
             <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
             <div class="col-md-4">
                 <label class="form-label">Connection Name</label>
-                <input type="text" name="name" class="form-control form-control-sm" required placeholder="e.g. Local Analytics PG">
+                <input type="text" name="name" class="form-control form-control-sm" required placeholder="e.g. Local Analytics PG"<?= !empty($focusNew) ? ' autofocus' : '' ?>>
             </div>
             <div class="col-md-2">
                 <label class="form-label">Engine</label>
@@ -75,19 +83,20 @@
                 <input type="number" name="port" id="conn_port" class="form-control form-control-sm" value="3306" required>
             </div>
             <div class="col-md-4">
-                <label class="form-label">Default Database</label>
-                <input type="text" name="default_database" class="form-control form-control-sm" placeholder="Optional">
+                <label class="form-label">Default Database <small class="text-muted">(optional)</small></label>
+                <input type="text" name="default_database" id="conn_default_db" class="form-control form-control-sm" placeholder="Optional">
             </div>
             <div class="col-md-4">
-                <label class="form-label">Username (optional)</label>
-                <input type="text" name="username" class="form-control form-control-sm">
+                <label class="form-label">Username</label>
+                <input type="text" name="username" id="conn_username" class="form-control form-control-sm" value="root" required>
             </div>
             <div class="col-md-4">
-                <label class="form-label">Password (optional, encrypted)</label>
-                <input type="password" name="password" class="form-control form-control-sm">
+                <label class="form-label">Password <small class="text-muted">(encrypted at rest)</small></label>
+                <input type="password" name="password" id="conn_password" class="form-control form-control-sm" placeholder="Empty if no password" autocomplete="new-password">
             </div>
             <div class="col-12 d-flex gap-2 align-items-center">
                 <button type="submit" class="btn btn-sm btn-primary">Save Connection</button>
+                <button type="submit" name="connect_now" value="1" class="btn btn-sm btn-success">Save &amp; Connect</button>
                 <button type="button" id="btn_test_conn" class="btn btn-sm btn-outline-secondary">Test Connection</button>
                 <span id="test_conn_result" class="small"></span>
             </div>
@@ -97,7 +106,18 @@
 
 <script>
 document.getElementById('conn_driver').addEventListener('change', function () {
-    document.getElementById('conn_port').value = this.value === 'pgsql' ? '5432' : '3306';
+    var isPg = this.value === 'pgsql';
+    document.getElementById('conn_port').value = isPg ? '5432' : '3306';
+    var userInput = document.getElementById('conn_username');
+    if (userInput.value === '' || userInput.value === 'root' || userInput.value === 'postgres') {
+        userInput.value = isPg ? 'postgres' : 'root';
+    }
+    var dbInput = document.getElementById('conn_default_db');
+    if (isPg && dbInput.value === '') {
+        dbInput.value = 'postgres';
+    } else if (!isPg && dbInput.value === 'postgres') {
+        dbInput.value = '';
+    }
 });
 document.getElementById('btn_test_conn').addEventListener('click', function () {
     var form = document.getElementById('uda_conn_form');

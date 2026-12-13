@@ -75,7 +75,8 @@ final class DatabaseManager
         string $username,
         string $password,
         ?string $database = null,
-        bool $saveCredentials = false
+        bool $saveCredentials = false,
+        bool $setActive = true
     ): DatabaseDriverInterface {
         $config = $this->getServerConfig($serverId);
         if ($config === null) {
@@ -109,7 +110,13 @@ final class DatabaseManager
             'database' => $targetDb,
         ];
         $this->session->set('server_credentials', $creds);
-        $this->session->set('active_server', $serverId);
+        if ($setActive) {
+            $this->session->set('active_server', $serverId);
+        }
+
+        $disconnected = $this->session->get('disconnected_servers', []);
+        unset($disconnected[$serverId]);
+        $this->session->set('disconnected_servers', $disconnected);
 
         if ($saveCredentials) {
             $this->vault->saveProfile(array_merge($config, ['username' => $username]), $password);
@@ -119,8 +126,12 @@ final class DatabaseManager
         return $driver;
     }
 
-    public function tryAutoLoginFromVault(string $serverId, ?string $database = null): ?DatabaseDriverInterface
+    public function tryAutoLoginFromVault(string $serverId, ?string $database = null, bool $setActive = true): ?DatabaseDriverInterface
     {
+        $disconnected = $this->session->get('disconnected_servers', []);
+        if (!empty($disconnected[$serverId])) {
+            return null;
+        }
         $saved = $this->vault->loadSavedProfiles();
         if (!isset($saved[$serverId])) {
             return null;
@@ -130,7 +141,32 @@ final class DatabaseManager
         if ($password === null || empty($profile['username'])) {
             return null;
         }
-        return $this->authenticateServer($serverId, (string) $profile['username'], $password, $database, false);
+        return $this->authenticateServer($serverId, (string) $profile['username'], $password, $database, false, $setActive);
+    }
+
+    /**
+     * Attempts to auto-connect all saved-vault servers that are not yet connected
+     * and were not explicitly disconnected in the current session.
+     */
+    public function autoConnectSavedServers(): void
+    {
+        $creds = $this->session->get('server_credentials', []);
+        $disconnected = $this->session->get('disconnected_servers', []);
+        $saved = $this->vault->loadSavedProfiles();
+
+        foreach ($saved as $id => $profile) {
+            if (isset($creds[$id]) || !empty($disconnected[$id])) {
+                continue;
+            }
+            if (empty($profile['username']) || empty($profile['encrypted_password'])) {
+                continue;
+            }
+            try {
+                $this->tryAutoLoginFromVault((string) $id, null, false);
+            } catch (\Throwable) {
+                // Leave offline or invalid-credential servers disconnected
+            }
+        }
     }
 
     public function getDriver(string $serverId, ?string $database = null): DatabaseDriverInterface
@@ -190,6 +226,11 @@ final class DatabaseManager
         $creds = $this->session->get('server_credentials', []);
         unset($creds[$serverId]);
         $this->session->set('server_credentials', $creds);
+
+        $disconnected = $this->session->get('disconnected_servers', []);
+        $disconnected[$serverId] = true;
+        $this->session->set('disconnected_servers', $disconnected);
+
         foreach ($this->drivers as $key => $driver) {
             if (str_starts_with($key, $serverId . ':')) {
                 $driver->disconnect();

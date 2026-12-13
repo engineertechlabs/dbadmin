@@ -42,21 +42,42 @@ $loaded = $vault->loadSavedProfiles();
 $assert(isset($loaded['test-srv']), 'Vault saved profile');
 $assert($vault->decryptPassword($loaded['test-srv']) === 's3cr3t!', 'Vault decrypted password matches');
 $assert(!str_contains(json_encode($loaded), 's3cr3t!'), 'Plaintext password not stored in JSON');
+
+$vault->saveProfile([
+    'id' => 'test-empty',
+    'name' => 'Empty Pass Server',
+    'driver' => 'mariadb',
+    'host' => '127.0.0.1',
+    'port' => 3306,
+    'username' => 'root',
+], '');
+$loadedEmpty = $vault->loadSavedProfiles();
+$assert($vault->decryptPassword($loadedEmpty['test-empty']) === '', 'Vault decrypted empty password matches');
 foreach (glob($tmpVaultDir . '/*') ?: [] as $f) {
     @unlink($f);
 }
 @unlink($tmpVaultDir . '/.vault.key');
 @rmdir($tmpVaultDir);
 
-// 3. Test DatabaseManager preconfigured servers
+// 3. Test DatabaseManager empty template + custom server registration
 $servers = require __DIR__ . '/../config/connections.php';
-$manager = new DatabaseManager($servers, $session, new CredentialVault(__DIR__ . '/../storage/connections'));
+$assert(is_array($servers), 'Connections template returns an array');
+$tmpMgrDir = sys_get_temp_dir() . '/dbadmin_mgr_test_' . bin2hex(random_bytes(4));
+$manager = new DatabaseManager($servers, $session, new CredentialVault($tmpMgrDir));
+$savedId = $manager->saveCustomConnection([
+    'name' => 'Test Local PG',
+    'driver' => 'pgsql',
+    'host' => '127.0.0.1',
+    'port' => 5432,
+    'default_database' => 'postgres',
+]);
 $all = $manager->getAllServers();
-$assert(count($all) === 4, 'Four preconfigured servers loaded');
-$assert($all['xampp-mariadb']['port'] === 3306, 'XAMPP MariaDB port is 3306');
-$assert($all['system-mariadb']['port'] === 3307, 'System MariaDB port is 3307');
-$assert($all['postgres-main']['port'] === 5432 && $all['postgres-main']['default_database'] === 'postgres', 'PostgreSQL Main config verified');
-$assert($all['postgres-bb-studio']['port'] === 47820 && $all['postgres-bb-studio']['default_database'] === 'bb_studio', 'BB-Studio PostgreSQL config verified');
+$assert(isset($all[$savedId]), 'Custom server registered in DatabaseManager');
+$assert($all[$savedId]['port'] === 5432 && $all[$savedId]['default_database'] === 'postgres', 'Custom server config verified');
+foreach (glob($tmpMgrDir . '/*') ?: [] as $f) {
+    @unlink($f);
+}
+@rmdir($tmpMgrDir);
 
 // 4. Test Driver capabilities & quoting
 $pgDriver = new PostgreSQLDriver(new DatabaseConnection('pg', 'PG', 'pgsql', '127.0.0.1', 5432, 'u', 'p', 'postgres'));

@@ -11,6 +11,8 @@ final class Autoloader
 {
     public static function register(string $baseDir): void
     {
+        require_once __DIR__ . '/Polyfills.php';
+
         spl_autoload_register(static function (string $class) use ($baseDir): void {
             $prefix = 'App\\';
             if (!str_starts_with($class, $prefix)) {

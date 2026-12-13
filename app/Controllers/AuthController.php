@@ -85,6 +85,7 @@ final class AuthController extends BaseController
         $ctx = $this->resolveContext($request);
         return $this->renderPage('server/connections', [
             'title' => 'Manage Connections',
+            'focusNew' => $request->query('new') === '1',
         ], $ctx, 'connections', 'server');
     }
 
@@ -103,8 +104,8 @@ final class AuthController extends BaseController
         $username = trim((string) $request->post('username', ''));
         $password = (string) $request->post('password', '');
 
-        if ($name === '' || $host === '' || $port <= 0 || !in_array($driver, ['mariadb', 'pgsql'], true)) {
-            $this->flash('danger', 'Valid connection name, driver, host, and port are required.');
+        if ($name === '' || $host === '' || $port <= 0 || $username === '' || !in_array($driver, ['mariadb', 'pgsql'], true)) {
+            $this->flash('danger', 'Valid connection name, driver, host, port, and username are required.');
             return Response::redirect($this->url('/connections'));
         }
 
@@ -117,7 +118,26 @@ final class AuthController extends BaseController
             'default_database' => $defaultDb,
             'username' => $username,
             'charset' => $driver === 'pgsql' ? 'UTF8' : 'utf8mb4',
-        ], $password !== '' ? $password : null);
+        ], $id === '' ? $password : ($password !== '' ? $password : null));
+
+        if ((string) $request->post('connect_now', '') === '1' && $username !== '') {
+            try {
+                $this->dbManager->authenticateServer($savedId, $username, $password, $defaultDb !== '' ? $defaultDb : null, false);
+                $this->flash('success', "Connection profile '{$name}' saved and connected.");
+                $params = ['server' => $savedId];
+                if ($defaultDb !== '') {
+                    $params['db'] = $defaultDb;
+                    if ($driver === 'pgsql') {
+                        $params['schema'] = 'public';
+                    }
+                    return Response::redirect($this->url('/database', $params));
+                }
+                return Response::redirect($this->url('/', $params));
+            } catch (\Throwable $e) {
+                $this->flash('warning', "Connection profile '{$name}' saved, but immediate login failed: " . $e->getMessage());
+                return Response::redirect($this->url('/login', ['server' => $savedId]));
+            }
+        }
 
         $this->flash('success', "Connection profile '{$name}' saved.");
         return Response::redirect($this->url('/connections', ['server' => $savedId]));

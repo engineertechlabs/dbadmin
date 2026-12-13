@@ -39,11 +39,14 @@ $assert($notFound->getStatusCode() === 404, 'Router returns 404 for unknown rout
 
 // 3. NavigationTreeService
 $session = new Session();
-$servers = require __DIR__ . '/../config/connections.php';
-$manager = new DatabaseManager($servers, $session, new CredentialVault(__DIR__ . '/../storage/connections'));
+$servers = [
+    'local-mariadb' => ['id' => 'local-mariadb', 'name' => 'Local MariaDB', 'driver' => 'mariadb', 'host' => '127.0.0.1', 'port' => 3306],
+    'local-pgsql' => ['id' => 'local-pgsql', 'name' => 'Local PostgreSQL', 'driver' => 'pgsql', 'host' => '127.0.0.1', 'port' => 5432],
+];
+$manager = new DatabaseManager($servers, $session, new CredentialVault(sys_get_temp_dir()));
 $nav = new NavigationTreeService($manager);
-$tree = $nav->buildTree('xampp-mariadb');
-$assert(count($tree) === 4, 'NavigationTreeService returns 4 server nodes');
+$tree = $nav->buildTree('local-mariadb');
+$assert(count($tree) === 2, 'NavigationTreeService returns 2 server nodes');
 
 // 4. Non-destructive TCP/PDO reachability check for XAMPP MariaDB default root if available
 $xamppConn = new DatabaseConnection('xampp-mariadb', 'XAMPP MariaDB', 'mariadb', '127.0.0.1', 3306, 'root', '');

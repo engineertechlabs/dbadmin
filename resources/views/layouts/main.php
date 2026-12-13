@@ -75,12 +75,13 @@ $qStr = static fn (array $p): string => '?' . http_build_query($p);
             </div>
 
             <div id="serverChoice">
-                <select id="select_server" onchange="if(this.value) window.location.href='<?= $e($baseUrl) ?>/?server='+encodeURIComponent(this.value);">
+                <select id="select_server" onchange="if(this.value==='__new__'){window.location.href='<?= $e($baseUrl) ?>/connections?new=1#add-server';}else if(this.value){window.location.href='<?= $e($baseUrl) ?>/?server='+encodeURIComponent(this.value);}">
                     <?php foreach ($servers as $id => $srv): ?>
                         <option value="<?= $e($id) ?>" <?= $id === $srvId ? 'selected' : '' ?>>
                             <?= $e($srv['name']) ?> (<?= $e(strtoupper($srv['driver'])) ?>:<?= $e($srv['port']) ?>)<?= !empty($srv['connected']) ? ' *' : '' ?>
                         </option>
                     <?php endforeach; ?>
+                    <option value="__new__">+ New Server...</option>
                 </select>
             </div>
 

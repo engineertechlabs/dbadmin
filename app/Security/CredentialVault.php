@@ -51,7 +51,7 @@ final class CredentialVault
             'custom' => (bool) ($profile['custom'] ?? false),
         ];
 
-        if ($password !== null && $password !== '') {
+        if ($password !== null) {
             $record['encrypted_password'] = $this->encrypt($password);
         } elseif (isset($profiles[$id]['encrypted_password'])) {
             $record['encrypted_password'] = $profiles[$id]['encrypted_password'];

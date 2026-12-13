@@ -37,15 +37,23 @@
                 <div class="mb-3">
                     <label for="server_id" class="form-label fw-bold">Server Choice</label>
                     <select id="server_id" name="server_id" class="form-select" required>
-                        <?php foreach ($servers as $id => $srv): ?>
-                            <option value="<?= $e($id) ?>"
-                                    data-user="<?= $e($srv['saved_username'] ?? '') ?>"
-                                    data-db="<?= $e($srv['default_database'] ?? '') ?>"
-                                <?= $id === $selectedServer ? 'selected' : '' ?>>
-                                <?= $e($srv['name']) ?> — <?= $e(strtoupper($srv['driver'])) ?> (<?= $e($srv['host'] . ':' . $srv['port']) ?>)
-                            </option>
-                        <?php endforeach; ?>
+                        <?php if (empty($servers)): ?>
+                            <option value="" selected disabled>Select an option...</option>
+                        <?php else: ?>
+                            <?php foreach ($servers as $id => $srv): ?>
+                                <option value="<?= $e($id) ?>"
+                                        data-user="<?= $e($srv['saved_username'] ?? '') ?>"
+                                        data-db="<?= $e($srv['default_database'] ?? '') ?>"
+                                    <?= $id === $selectedServer ? 'selected' : '' ?>>
+                                    <?= $e($srv['name']) ?> — <?= $e(strtoupper($srv['driver'])) ?> (<?= $e($srv['host'] . ':' . $srv['port']) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                        <option value="__new__">+ Add New Server...</option>
                     </select>
+                    <?php if (empty($servers)): ?>
+                        <div class="form-text">No servers configured yet. Choose <strong>+ Add New Server...</strong> to add your first database server.</div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="mb-3">
@@ -81,6 +89,10 @@
 </div>
 <script>
 document.getElementById('server_id').addEventListener('change', function () {
+    if (this.value === '__new__') {
+        window.location.href = '<?= $e($baseUrl) ?>/connections?new=1#add-server';
+        return;
+    }
     var opt = this.options[this.selectedIndex];
     document.getElementById('username').value = opt.getAttribute('data-user') || '';
     document.getElementById('database').value = opt.getAttribute('data-db') || '';

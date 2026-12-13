@@ -448,6 +448,11 @@ final class MariaDBDriver implements DatabaseDriverInterface
         throw new \LogicException('MariaDB/MySQL does not support direct RENAME DATABASE. Use dump & restore or rename tables into a new database.');
     }
 
+    public function changeDatabaseOwner(string $database, string $newOwner, bool $reassignObjects = false): void
+    {
+        throw new \LogicException('MariaDB/MySQL does not have database owners; manage user privileges instead.');
+    }
+
     public function createSchema(string $database, string $schema): void
     {
         throw new \LogicException('MariaDB/MySQL uses databases as the primary namespace; separate schemas are not supported.');
@@ -632,6 +637,7 @@ final class MariaDBDriver implements DatabaseDriverInterface
             'schemas' => false,
             'events' => true,
             'rename_database' => false,
+            'change_database_owner' => false,
             'routines' => true,
             'triggers' => true,
             'designer' => true,

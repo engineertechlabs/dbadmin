@@ -116,7 +116,7 @@ $privilegeError = $privilegeError ?? null;
                         </td>
                     <?php endforeach; ?>
                 <?php endif; ?>
-                <td><a href="<?= $e($baseUrl . '/users/edit?' . http_build_query(['server' => $ctx['serverId'], 'account' => $acct])) ?>">Edit privileges</a></td>
+                <td><a href="<?= $e($baseUrl . '/users/edit?' . http_build_query(array_filter(['server' => $ctx['serverId'], 'db' => $ctx['database'], 'schema' => $ctx['schema'], 'account' => $acct], static fn ($v) => $v !== ''))) ?>">Edit privileges</a></td>
             </tr>
         <?php endforeach; ?>
     <?php endif; ?>

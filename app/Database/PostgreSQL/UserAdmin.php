@@ -98,6 +98,69 @@ final class UserAdmin
 
     public function getUserPrivileges(string $identifier, ?string $database = null): array
     {
+        $currentDb = (string) $this->pdo->query('SELECT current_database()')->fetchColumn();
+
+        // 1. Database-level ownership & privileges across all non-template databases on the server
+        $stmtDb = $this->pdo->prepare(<<<'SQL'
+            SELECT
+                d.datname AS database_name,
+                pg_catalog.pg_get_userbyid(d.datdba) AS owner,
+                (pg_catalog.pg_get_userbyid(d.datdba) = :role) AS is_owner,
+                COALESCE((
+                    SELECT bool_or(acl.grantee = r.oid)
+                    FROM unnest(COALESCE(d.datacl, ARRAY[]::aclitem[])) AS item,
+                         aclexplode(ARRAY[item]) AS acl
+                ), false) AS has_direct_acl,
+                pg_catalog.has_database_privilege(:role, d.datname, 'CONNECT') AS can_connect,
+                pg_catalog.has_database_privilege(:role, d.datname, 'CREATE') AS can_create,
+                pg_catalog.has_database_privilege(:role, d.datname, 'TEMP') AS can_temp
+            FROM pg_catalog.pg_database d
+            CROSS JOIN (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = :role) r
+            WHERE d.datistemplate = false
+            ORDER BY d.datname
+        SQL);
+        $stmtDb->execute([':role' => $identifier]);
+        $dbGrants = $stmtDb->fetchAll(\PDO::FETCH_ASSOC);
+
+        // 2. Schema-level ownership & privileges in the connected database
+        $stmtSch = $this->pdo->prepare(<<<'SQL'
+            SELECT
+                n.nspname AS schema_name,
+                pg_catalog.pg_get_userbyid(n.nspowner) AS owner,
+                (pg_catalog.pg_get_userbyid(n.nspowner) = :role) AS is_owner,
+                pg_catalog.has_schema_privilege(:role, n.nspname, 'USAGE') AS can_usage,
+                pg_catalog.has_schema_privilege(:role, n.nspname, 'CREATE') AS can_create
+            FROM pg_catalog.pg_namespace n
+            WHERE n.nspname NOT LIKE 'pg_%'
+              AND n.nspname <> 'information_schema'
+            ORDER BY n.nspname
+        SQL);
+        $stmtSch->execute([':role' => $identifier]);
+        $schemaGrants = $stmtSch->fetchAll(\PDO::FETCH_ASSOC);
+
+        // 3. Owned tables/views/sequences in the connected database
+        $stmtOwned = $this->pdo->prepare(<<<'SQL'
+            SELECT
+                n.nspname AS table_schema,
+                c.relname AS table_name,
+                CASE c.relkind
+                    WHEN 'v' THEN 'VIEW'
+                    WHEN 'm' THEN 'MATVIEW'
+                    WHEN 'S' THEN 'SEQUENCE'
+                    ELSE 'TABLE'
+                END AS object_type
+            FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname NOT LIKE 'pg_%'
+              AND n.nspname <> 'information_schema'
+              AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+              AND pg_catalog.pg_get_userbyid(c.relowner) = :role
+            ORDER BY n.nspname, c.relname
+        SQL);
+        $stmtOwned->execute([':role' => $identifier]);
+        $ownedObjects = $stmtOwned->fetchAll(\PDO::FETCH_ASSOC);
+
+        // 4. Explicit table grants (and effective table privileges) in the connected database
         $stmt = $this->pdo->prepare(<<<'SQL'
             SELECT table_schema, table_name, privilege_type, is_grantable
             FROM information_schema.role_table_grants
@@ -107,6 +170,7 @@ final class UserAdmin
         $stmt->execute([':role' => $identifier]);
         $tableGrants = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
+        // 5. Role memberships
         $stmtMem = $this->pdo->prepare(<<<'SQL'
             SELECT b.rolname
             FROM pg_catalog.pg_auth_members m
@@ -120,6 +184,10 @@ final class UserAdmin
 
         return [
             'role' => $identifier,
+            'current_database' => $currentDb,
+            'database_grants' => $dbGrants,
+            'schema_grants' => $schemaGrants,
+            'owned_objects' => $ownedObjects,
             'memberships' => $memberships,
             'table_grants' => $tableGrants,
         ];

@@ -112,7 +112,8 @@ final class UserController extends BaseController
         if ($err = $this->requireRole($request, $redirect, AppUserService::ROLE_ADMIN)) {
             return $err;
         }
-        $driver = $this->requireDriver($ctx['serverId']);
+        $targetDb = $ctx['database'] !== '' ? $ctx['database'] : null;
+        $driver = $this->requireDriver($ctx['serverId'], $targetDb);
         if ($driver instanceof Response) {
             return $driver;
         }
@@ -123,7 +124,7 @@ final class UserController extends BaseController
         }
 
         try {
-            $privs = $driver->getUserPrivileges($account);
+            $privs = $driver->getUserPrivileges($account, $targetDb);
             $allUsers = $driver->listUsers();
             $accountInfo = null;
             foreach ($allUsers as $u) {
@@ -145,6 +146,7 @@ final class UserController extends BaseController
             'privs' => $privs,
             'allUsers' => $allUsers,
             'databases' => $driver->listDatabases(),
+            'currentDb' => $ctx['database'],
             'driverName' => $driver->getDriverName(),
         ], $ctx, 'users', 'server');
     }
@@ -153,7 +155,11 @@ final class UserController extends BaseController
     {
         $ctx = $this->resolveContext($request);
         $account = trim((string) $request->post('account', ''));
-        $redirect = $this->url('/users/edit', ['server' => $ctx['serverId'], 'account' => $account]);
+        $redirect = $this->url('/users/edit', array_filter([
+            'server' => $ctx['serverId'],
+            'db' => $ctx['database'],
+            'account' => $account,
+        ], static fn ($v) => $v !== ''));
         if ($err = $this->verifyCsrfOrRedirect($request, $redirect)) {
             return $err;
         }
@@ -229,22 +235,30 @@ final class UserController extends BaseController
     {
         $ctx = $this->resolveContext($request);
         $account = trim((string) $request->post('account', ''));
-        $redirect = $this->url('/users/edit', ['server' => $ctx['serverId'], 'account' => $account]);
+        $scope = (string) $request->post('scope', 'database');
+        $target = trim((string) $request->post('target', '*'));
+        $redirectDb = $ctx['database'] !== '' ? $ctx['database'] : ($target !== '*' ? $target : '');
+        $redirect = $this->url('/users/edit', array_filter([
+            'server' => $ctx['serverId'],
+            'db' => $redirectDb,
+            'account' => $account,
+        ], static fn ($v) => $v !== ''));
         if ($err = $this->verifyCsrfOrRedirect($request, $redirect)) {
             return $err;
         }
         if ($err = $this->requireRole($request, $redirect, AppUserService::ROLE_ADMIN)) {
             return $err;
         }
-        $driver = $this->requireDriver($ctx['serverId']);
+        $connectDb = ($scope === 'table' && $target !== '' && $target !== '*')
+            ? $target
+            : ($ctx['database'] !== '' ? $ctx['database'] : null);
+        $driver = $this->requireDriver($ctx['serverId'], $connectDb);
         if ($driver instanceof Response) {
             return $driver;
         }
 
         $mode = (string) $request->post('priv_action', 'grant');
         $privileges = (array) $request->post('privileges', []);
-        $scope = (string) $request->post('scope', 'database');
-        $target = trim((string) $request->post('target', '*'));
         $table = trim((string) $request->post('table_name', ''));
 
         try {
@@ -266,7 +280,11 @@ final class UserController extends BaseController
     {
         $ctx = $this->resolveContext($request);
         $account = trim((string) $request->post('account', ''));
-        $redirect = $this->url('/users/edit', ['server' => $ctx['serverId'], 'account' => $account]);
+        $redirect = $this->url('/users/edit', array_filter([
+            'server' => $ctx['serverId'],
+            'db' => $ctx['database'],
+            'account' => $account,
+        ], static fn ($v) => $v !== ''));
         if ($err = $this->verifyCsrfOrRedirect($request, $redirect)) {
             return $err;
         }

@@ -72,6 +72,8 @@ interface DatabaseDriverInterface
 
     public function renameDatabase(string $oldName, string $newName): void;
 
+    public function changeDatabaseOwner(string $database, string $newOwner, bool $reassignObjects = false): void;
+
     public function createSchema(string $database, string $schema): void;
 
     public function dropSchema(string $database, string $schema, bool $cascade = false): void;

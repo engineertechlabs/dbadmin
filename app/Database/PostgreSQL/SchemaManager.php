@@ -42,6 +42,58 @@ final class SchemaManager
         $this->pdo->exec('ALTER DATABASE ' . $this->quoteIdentifier($oldName) . ' RENAME TO ' . $this->quoteIdentifier($newName));
     }
 
+    public function changeDatabaseOwner(string $database, string $newOwner, bool $reassignObjects = false): void
+    {
+        if (trim($database) === '' || trim($newOwner) === '') {
+            throw new \InvalidArgumentException('Database name and new owner role are required.');
+        }
+
+        $oldOwnerStmt = $this->pdo->prepare(
+            'SELECT pg_catalog.pg_get_userbyid(datdba) FROM pg_catalog.pg_database WHERE datname = :db'
+        );
+        $oldOwnerStmt->execute([':db' => $database]);
+        $oldOwner = (string) ($oldOwnerStmt->fetchColumn() ?: '');
+
+        $qNewOwner = $this->quoteIdentifier($newOwner);
+        $this->pdo->exec('ALTER DATABASE ' . $this->quoteIdentifier($database) . ' OWNER TO ' . $qNewOwner);
+
+        if ($reassignObjects) {
+            // Reassign non-system schemas
+            $schRows = $this->pdo->query(
+                "SELECT nspname, pg_catalog.pg_get_userbyid(nspowner) AS owner FROM pg_catalog.pg_namespace WHERE nspname NOT LIKE 'pg_%' AND nspname <> 'information_schema'"
+            )->fetchAll(\PDO::FETCH_ASSOC);
+            foreach ($schRows as $sch) {
+                if ($oldOwner === '' || $sch['owner'] === $oldOwner) {
+                    $this->pdo->exec('ALTER SCHEMA ' . $this->quoteIdentifier((string) $sch['nspname']) . ' OWNER TO ' . $qNewOwner);
+                }
+            }
+
+            // Reassign tables, partitioned tables, views, materialized views, sequences
+            $objSql = <<<'SQL'
+                SELECT n.nspname AS schema_name, c.relname AS obj_name, c.relkind, pg_catalog.pg_get_userbyid(c.relowner) AS owner
+                FROM pg_catalog.pg_class c
+                JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname NOT LIKE 'pg_%'
+                  AND n.nspname <> 'information_schema'
+                  AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+                ORDER BY CASE c.relkind WHEN 'r' THEN 1 WHEN 'p' THEN 1 WHEN 'S' THEN 2 WHEN 'v' THEN 3 ELSE 4 END
+            SQL;
+            foreach ($this->pdo->query($objSql)->fetchAll(\PDO::FETCH_ASSOC) as $obj) {
+                if ($oldOwner !== '' && $obj['owner'] !== $oldOwner) {
+                    continue;
+                }
+                $qObj = $this->qualifyTable((string) $obj['schema_name'], (string) $obj['obj_name']);
+                $stmtPrefix = match ($obj['relkind']) {
+                    'v' => 'ALTER VIEW ',
+                    'm' => 'ALTER MATERIALIZED VIEW ',
+                    'S' => 'ALTER SEQUENCE ',
+                    default => 'ALTER TABLE ',
+                };
+                $this->pdo->exec($stmtPrefix . $qObj . ' OWNER TO ' . $qNewOwner);
+            }
+        }
+    }
+
     public function createSchema(string $schema): void
     {
         $this->pdo->exec('CREATE SCHEMA ' . $this->quoteIdentifier($schema));

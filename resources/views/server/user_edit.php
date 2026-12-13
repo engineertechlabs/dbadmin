@@ -8,9 +8,11 @@
 /** @var array $privs */
 /** @var array $allUsers */
 /** @var array $databases */
+/** @var string $currentDb */
 /** @var string $driverName */
 
 $srvId = $ctx['serverId'];
+$currentDb = (string) ($currentDb ?? $privs['current_database'] ?? $ctx['database'] ?? '');
 ?>
 <h2 class="h5 mb-2">
     <img src="<?= $e($baseUrl) ?>/assets/img/b_usredit.png" alt="" class="icon">
@@ -25,6 +27,7 @@ $srvId = $ctx['serverId'];
             <form method="post" action="<?= $e($baseUrl) ?>/users/modify" class="p-2">
                 <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
                 <input type="hidden" name="server" value="<?= $e($srvId) ?>">
+                <input type="hidden" name="db" value="<?= $e($currentDb) ?>">
                 <input type="hidden" name="account" value="<?= $e($account) ?>">
 
                 <div class="mb-2">
@@ -67,6 +70,7 @@ $srvId = $ctx['serverId'];
                   onsubmit="var hasElev=Array.from(this.querySelectorAll('input[name=\'privileges[]\']:checked')).some(c=>c.value==='GRANT OPTION')||this.querySelector('[name=scope]').value==='global'; if(hasElev){return confirm('Confirm granting/revoking elevated or global privileges on server <?= $e($srvId) ?> for <?= $e($account) ?>?');} return true;">
                 <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
                 <input type="hidden" name="server" value="<?= $e($srvId) ?>">
+                <input type="hidden" name="db" value="<?= $e($currentDb) ?>">
                 <input type="hidden" name="account" value="<?= $e($account) ?>">
 
                 <div class="row g-2 mb-2">
@@ -83,7 +87,7 @@ $srvId = $ctx['serverId'];
                         <select name="target" class="form-select form-select-sm">
                             <?php if ($driverName !== 'pgsql'): ?><option value="*">*</option><?php endif; ?>
                             <?php foreach ($databases as $db): ?>
-                                <option value="<?= $e($db['name']) ?>"><?= $e($db['name']) ?></option>
+                                <option value="<?= $e($db['name']) ?>" <?= $db['name'] === $currentDb ? 'selected' : '' ?>><?= $e($db['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -120,6 +124,7 @@ $srvId = $ctx['serverId'];
         <form method="post" action="<?= $e($baseUrl) ?>/users/membership" class="d-flex gap-2 align-items-center">
             <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
             <input type="hidden" name="server" value="<?= $e($srvId) ?>">
+            <input type="hidden" name="db" value="<?= $e($currentDb) ?>">
             <input type="hidden" name="account" value="<?= $e($account) ?>">
             <select name="target_role" class="form-select form-select-sm" style="width:auto;">
                 <?php foreach ($allUsers as $u): ?>
@@ -136,7 +141,7 @@ $srvId = $ctx['serverId'];
 <?php endif; ?>
 
 <fieldset class="pma-fieldset mt-3">
-    <legend>Current Grants</legend>
+    <legend>Current Grants<?= $driverName === 'pgsql' ? ' — Database: ' . $e($privs['current_database'] ?? $currentDb) : '' ?></legend>
     <div class="p-2">
         <?php if ($driverName !== 'pgsql'): ?>
             <ul class="mb-0 font-monospace small">
@@ -145,23 +150,101 @@ $srvId = $ctx['serverId'];
                 <?php endforeach; ?>
             </ul>
         <?php else: ?>
-            <table class="table table-striped table-sm w-auto mb-0">
-                <thead><tr><th>Schema</th><th>Table</th><th>Privilege</th><th>Grantable</th></tr></thead>
-                <tbody>
-                <?php if (empty($privs['table_grants'])): ?>
-                    <tr><td colspan="4" class="text-muted">No explicit table grants in current database.</td></tr>
-                <?php else: ?>
-                    <?php foreach ($privs['table_grants'] as $tg): ?>
+            <form method="get" action="<?= $e($baseUrl) ?>/users/edit" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                <input type="hidden" name="server" value="<?= $e($srvId) ?>">
+                <input type="hidden" name="account" value="<?= $e($account) ?>">
+                <label for="uda_priv_db_ctx" class="small fw-bold mb-0">Inspect privileges in database:</label>
+                <select id="uda_priv_db_ctx" name="db" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                    <?php foreach ($databases as $db): ?>
+                        <?php $dbOpt = (string) $db['name']; ?>
+                        <option value="<?= $e($dbOpt) ?>" <?= $dbOpt === ($privs['current_database'] ?? $currentDb) ? 'selected' : '' ?>><?= $e($dbOpt) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </form>
+
+            <h3 class="h6 fw-bold mb-1">Database-Level Ownership &amp; Privileges (Server-wide)</h3>
+            <div class="table-responsive mb-3">
+                <table class="table table-striped table-sm w-auto mb-0">
+                    <thead><tr><th>Database</th><th>Owner</th><th>Role Access</th><th>CONNECT</th><th>CREATE</th><th>TEMP</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($privs['database_grants'] ?? [] as $dg): ?>
                         <tr>
-                            <td><?= $e($tg['table_schema']) ?></td>
-                            <td><?= $e($tg['table_name']) ?></td>
-                            <td><?= $e($tg['privilege_type']) ?></td>
-                            <td><?= $e($tg['is_grantable']) ?></td>
+                            <th><?= $e($dg['database_name']) ?></th>
+                            <td><?= $e($dg['owner']) ?></td>
+                            <td>
+                                <?php if (!empty($dg['is_owner'])): ?><span class="badge bg-primary">Owner (Full)</span><?php endif; ?>
+                                <?php if (!empty($dg['has_direct_acl'])): ?><span class="badge bg-success">Direct DB ACL</span><?php endif; ?>
+                                <?php if (empty($dg['is_owner']) && empty($dg['has_direct_acl'])): ?><span class="text-muted small">Default / Inherited</span><?php endif; ?>
+                            </td>
+                            <td><?= !empty($dg['can_connect']) ? 'Yes' : 'No' ?></td>
+                            <td><?= !empty($dg['can_create']) ? 'Yes' : 'No' ?></td>
+                            <td><?= !empty($dg['can_temp']) ? 'Yes' : 'No' ?></td>
                         </tr>
                     <?php endforeach; ?>
-                <?php endif; ?>
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 class="h6 fw-bold mb-1">Schema Privileges (in <code><?= $e($privs['current_database'] ?? $currentDb) ?></code>)</h3>
+            <div class="table-responsive mb-3">
+                <table class="table table-striped table-sm w-auto mb-0">
+                    <thead><tr><th>Schema</th><th>Owner</th><th>Is Owner</th><th>USAGE</th><th>CREATE</th></tr></thead>
+                    <tbody>
+                    <?php if (empty($privs['schema_grants'])): ?>
+                        <tr><td colspan="5" class="text-muted">No user schemas found.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($privs['schema_grants'] as $sg): ?>
+                            <tr>
+                                <th><?= $e($sg['schema_name']) ?></th>
+                                <td><?= $e($sg['owner']) ?></td>
+                                <td><?= !empty($sg['is_owner']) ? '<span class="badge bg-primary">Owner</span>' : 'No' ?></td>
+                                <td><?= !empty($sg['can_usage']) ? 'Yes' : 'No' ?></td>
+                                <td><?= !empty($sg['can_create']) ? 'Yes' : 'No' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <?php if (!empty($privs['owned_objects'])): ?>
+                <h3 class="h6 fw-bold mb-1">Owned Objects (Full Owner Privileges in <code><?= $e($privs['current_database'] ?? $currentDb) ?></code>)</h3>
+                <div class="table-responsive mb-3">
+                    <table class="table table-striped table-sm w-auto mb-0">
+                        <thead><tr><th>Schema</th><th>Object</th><th>Type</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($privs['owned_objects'] as $oo): ?>
+                            <tr>
+                                <td><?= $e($oo['table_schema']) ?></td>
+                                <th><?= $e($oo['table_name']) ?></th>
+                                <td><?= $e($oo['object_type']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+
+            <h3 class="h6 fw-bold mb-1">Table Grants (in <code><?= $e($privs['current_database'] ?? $currentDb) ?></code>)</h3>
+            <div class="table-responsive">
+                <table class="table table-striped table-sm w-auto mb-0">
+                    <thead><tr><th>Schema</th><th>Table</th><th>Privilege</th><th>Grantable</th></tr></thead>
+                    <tbody>
+                    <?php if (empty($privs['table_grants'])): ?>
+                        <tr><td colspan="4" class="text-muted">No explicit table grants in <?= $e($privs['current_database'] ?? $currentDb) ?>.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($privs['table_grants'] as $tg): ?>
+                            <tr>
+                                <td><?= $e($tg['table_schema']) ?></td>
+                                <td><?= $e($tg['table_name']) ?></td>
+                                <td><?= $e($tg['privilege_type']) ?></td>
+                                <td><?= $e($tg['is_grantable']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
         <?php endif; ?>
     </div>
 </fieldset>

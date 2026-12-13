@@ -456,6 +456,12 @@ final class PostgreSQLDriver implements DatabaseDriverInterface
         $this->schemaManager->renameDatabase($oldName, $newName);
     }
 
+    public function changeDatabaseOwner(string $database, string $newOwner, bool $reassignObjects = false): void
+    {
+        $this->connect();
+        $this->schemaManager->changeDatabaseOwner($database, $newOwner, $reassignObjects);
+    }
+
     public function createSchema(string $database, string $schema): void
     {
         $this->connect();
@@ -658,6 +664,7 @@ final class PostgreSQLDriver implements DatabaseDriverInterface
             'schemas' => true,
             'events' => false,
             'rename_database' => true,
+            'change_database_owner' => true,
             'routines' => true,
             'triggers' => true,
             'designer' => true,

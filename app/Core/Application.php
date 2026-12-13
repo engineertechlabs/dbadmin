@@ -82,6 +82,7 @@ final class Application
         $router->get('/database/query', [$dbFeat, 'queryBuilder']);
         $router->post('/database/query', [$dbFeat, 'queryBuilder']);
         $router->get('/database/operations', [$dbFeat, 'operations']);
+        $router->post('/database/owner', [$dbFeat, 'changeOwner']);
         $router->get('/database/privileges', [$dbFeat, 'privileges']);
         $router->get('/database/routines', [$dbFeat, 'routines']);
         $router->post('/database/routines/drop', [$dbFeat, 'dropRoutine']);

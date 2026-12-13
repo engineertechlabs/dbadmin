@@ -141,12 +141,68 @@ final class DatabaseFeaturesController extends BaseController
         if ($driver instanceof Response) {
             return $driver;
         }
+        $capabilities = $driver->getCapabilities();
+        $roles = !empty($capabilities['change_database_owner'])
+            ? $this->safeCall(fn () => $driver->listUsers(), [], 'database roles')
+            : [];
+
         return $this->renderPage('database/operations', [
             'title' => $ctx['database'] . ' — Operations',
             'dbInfo' => $this->safeCall(fn () => $driver->getDatabaseInfo($ctx['database']), [], 'database info'),
+            'roles' => $roles,
             'driverName' => $driver->getDriverName(),
-            'capabilities' => $driver->getCapabilities(),
+            'capabilities' => $capabilities,
         ], $ctx, 'operations', 'database');
+    }
+
+    public function changeOwner(Request $request): Response
+    {
+        $ctx = $this->resolveContext($request);
+        $redirect = $this->url('/database/operations', [
+            'server' => $ctx['serverId'],
+            'db' => $ctx['database'],
+            'schema' => $ctx['schema'],
+        ]);
+        if ($err = $this->verifyCsrfOrRedirect($request, $redirect)) {
+            return $err;
+        }
+        if ($err = $this->requireRole($request, $redirect, AppUserService::ROLE_ADMIN, AppUserService::ROLE_OPERATOR)) {
+            return $err;
+        }
+
+        $driver = $this->requireDriver($ctx['serverId'], $ctx['database']);
+        if ($driver instanceof Response) {
+            return $driver;
+        }
+
+        $database = trim((string) ($request->post('db_name', $ctx['database'])));
+        $newOwner = trim((string) $request->post('new_owner', ''));
+        $reassignObjects = (bool) $request->post('reassign_objects', false);
+
+        if ($database === '' || $newOwner === '') {
+            $this->flash('danger', 'Database name and new owner role are required.');
+            return Response::redirect($redirect);
+        }
+
+        $protected = $this->config['protected_databases'][$driver->getDriverName()] ?? [];
+        if (in_array($database, $protected, true)) {
+            $this->flash('danger', "Cannot change owner of protected system database '{$database}'.");
+            return Response::redirect($redirect);
+        }
+
+        try {
+            $driver->changeDatabaseOwner($database, $newOwner, $reassignObjects);
+            (new AuditLogService($this->config['paths']['logs']))->log(
+                $ctx['serverId'],
+                $database,
+                'change_db_owner',
+                $newOwner . ($reassignObjects ? ' (+objects)' : '')
+            );
+            $this->flash('success', "Database '{$database}' owner changed to '{$newOwner}'.");
+        } catch (\Throwable $e) {
+            $this->flash('danger', 'Failed to change database owner: ' . $e->getMessage());
+        }
+        return Response::redirect($redirect);
     }
 
     public function privileges(Request $request): Response

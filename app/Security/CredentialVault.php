@@ -79,14 +79,13 @@ final class CredentialVault
 
     private function writeProfiles(array $profiles): void
     {
-        if (!is_dir($this->storageDir)) {
-            mkdir($this->storageDir, 0770, true);
+        if (!is_dir($this->storageDir) && !@mkdir($this->storageDir, 0770, true) && !is_dir($this->storageDir)) {
+            throw new \RuntimeException("Unable to create connections directory: {$this->storageDir}");
         }
-        file_put_contents(
-            $this->profilesFile,
-            json_encode($profiles, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
-            LOCK_EX
-        );
+        $encoded = json_encode($profiles, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($encoded === false || @file_put_contents($this->profilesFile, $encoded, LOCK_EX) === false) {
+            throw new \RuntimeException("Unable to write saved connections file: {$this->profilesFile}");
+        }
         @chmod($this->profilesFile, 0660);
     }
 
@@ -99,11 +98,13 @@ final class CredentialVault
                 return $bin;
             }
         }
-        if (!is_dir($this->storageDir)) {
-            mkdir($this->storageDir, 0770, true);
+        if (!is_dir($this->storageDir) && !@mkdir($this->storageDir, 0770, true) && !is_dir($this->storageDir)) {
+            throw new \RuntimeException("Unable to create vault key directory: {$this->storageDir}");
         }
         $key = random_bytes(32);
-        file_put_contents($this->keyFile, bin2hex($key), LOCK_EX);
+        if (@file_put_contents($this->keyFile, bin2hex($key), LOCK_EX) === false) {
+            throw new \RuntimeException("Unable to write vault key file: {$this->keyFile}");
+        }
         @chmod($this->keyFile, 0600);
         return $key;
     }

@@ -109,16 +109,21 @@ final class AuthController extends BaseController
             return Response::redirect($this->url('/connections'));
         }
 
-        $savedId = $this->dbManager->saveCustomConnection([
-            'id' => $id,
-            'name' => $name,
-            'driver' => $driver,
-            'host' => $host,
-            'port' => $port,
-            'default_database' => $defaultDb,
-            'username' => $username,
-            'charset' => $driver === 'pgsql' ? 'UTF8' : 'utf8mb4',
-        ], $id === '' ? $password : ($password !== '' ? $password : null));
+        try {
+            $savedId = $this->dbManager->saveCustomConnection([
+                'id' => $id,
+                'name' => $name,
+                'driver' => $driver,
+                'host' => $host,
+                'port' => $port,
+                'default_database' => $defaultDb,
+                'username' => $username,
+                'charset' => $driver === 'pgsql' ? 'UTF8' : 'utf8mb4',
+            ], $id === '' ? $password : ($password !== '' ? $password : null));
+        } catch (\Throwable $e) {
+            $this->flash('danger', 'Failed to save connection profile: ' . $e->getMessage());
+            return Response::redirect($this->url('/connections', ['new' => 1]));
+        }
 
         if ((string) $request->post('connect_now', '') === '1' && $username !== '') {
             try {

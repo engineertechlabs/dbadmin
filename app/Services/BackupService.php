@@ -26,9 +26,38 @@ final class BackupService
 
     public function findBinary(string $name): ?string
     {
-        $candidates = ['/usr/bin/' . $name, '/usr/local/bin/' . $name, '/opt/lampp/bin/' . $name];
-        foreach ($candidates as $path) {
-            if (is_executable($path)) {
+        $isWin = PHP_OS_FAMILY === 'Windows';
+        $ext = $isWin ? '.exe' : '';
+        $candidates = [];
+
+        $pathEnv = getenv('PATH');
+        if (is_string($pathEnv) && $pathEnv !== '') {
+            foreach (explode(PATH_SEPARATOR, $pathEnv) as $dir) {
+                if ($dir !== '') {
+                    $candidates[] = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . $name . $ext;
+                }
+            }
+        }
+
+        if ($isWin) {
+            $candidates = array_merge($candidates, [
+                'C:\\xampp\\mysql\\bin\\' . $name . '.exe',
+                'C:\\laragon\\bin\\mysql\\' . $name . '.exe',
+            ]);
+            foreach (glob('C:\\Program Files\\PostgreSQL\\*\\bin\\' . $name . '.exe') ?: [] as $pgBin) {
+                $candidates[] = $pgBin;
+            }
+        } else {
+            $candidates = array_merge($candidates, [
+                '/usr/bin/' . $name,
+                '/usr/local/bin/' . $name,
+                '/opt/homebrew/bin/' . $name,
+                '/opt/lampp/bin/' . $name,
+            ]);
+        }
+
+        foreach (array_unique($candidates) as $path) {
+            if (is_file($path) && ($isWin || is_executable($path))) {
                 return $path;
             }
         }
@@ -156,7 +185,14 @@ final class BackupService
     /** @param string[] $args */
     private function runProcess(array $args, array $extraEnv = [], ?string $stdinFile = null): void
     {
-        $env = array_merge($_ENV, $extraEnv, ['PATH' => '/usr/local/bin:/usr/bin:/bin:/opt/lampp/bin']);
+        $basePath = (string) (getenv('PATH') ?: ($_ENV['PATH'] ?? ''));
+        $extraPath = PHP_OS_FAMILY === 'Windows'
+            ? ''
+            : '/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:/opt/lampp/bin';
+        $mergedPath = $extraPath !== ''
+            ? ($basePath !== '' ? $basePath . PATH_SEPARATOR . $extraPath : $extraPath)
+            : $basePath;
+        $env = array_merge($_ENV, $extraEnv, $mergedPath !== '' ? ['PATH' => $mergedPath] : []);
         $descriptors = [
             0 => $stdinFile !== null ? ['file', $stdinFile, 'r'] : ['pipe', 'r'],
             1 => ['pipe', 'w'],

@@ -59,7 +59,12 @@ cat > "${PKG_ROOT}/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 mkdir -p /usr/share/dbadmin/storage/connections /usr/share/dbadmin/storage/logs /usr/share/dbadmin/storage/tmp
-chmod 0775 /usr/share/dbadmin/storage /usr/share/dbadmin/storage/connections /usr/share/dbadmin/storage/logs /usr/share/dbadmin/storage/tmp
+if id -u www-data >/dev/null 2>&1; then
+    chown -R www-data:www-data /usr/share/dbadmin/storage || true
+    chmod 0770 /usr/share/dbadmin/storage /usr/share/dbadmin/storage/connections /usr/share/dbadmin/storage/logs /usr/share/dbadmin/storage/tmp
+else
+    chmod 0775 /usr/share/dbadmin/storage /usr/share/dbadmin/storage/connections /usr/share/dbadmin/storage/logs /usr/share/dbadmin/storage/tmp
+fi
 
 if [ -d /etc/apache2/conf-available ] && [ ! -f /etc/apache2/conf-available/dbadmin.conf ]; then
     cat > /etc/apache2/conf-available/dbadmin.conf <<'APACHE'

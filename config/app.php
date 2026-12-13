@@ -2,6 +2,60 @@
 
 declare(strict_types=1);
 
+$rootDir = dirname(__DIR__);
+$storageDir = (static function () use ($rootDir): string {
+    $envDir = getenv('UDA_STORAGE_DIR');
+    if ($envDir !== false && $envDir !== '') {
+        return rtrim((string) $envDir, '/\\');
+    }
+
+    $localStorage = $rootDir . '/storage';
+    $canUse = static function (string $base): bool {
+        $probeDir = $base . '/connections';
+        if (!is_dir($probeDir)) {
+            if (!@mkdir($probeDir, 0770, true) && !is_dir($probeDir)) {
+                return false;
+            }
+        }
+        return is_writable($probeDir);
+    };
+
+    if ($canUse($localStorage)) {
+        return $localStorage;
+    }
+
+    $hash = substr(md5($rootDir), 0, 10);
+    $candidates = [];
+    if (PHP_OS_FAMILY === 'Windows') {
+        $localApp = getenv('LOCALAPPDATA');
+        if (is_string($localApp) && $localApp !== '') {
+            $candidates[] = rtrim($localApp, '/\\') . '/dbadmin/storage-' . $hash;
+        }
+    } else {
+        $xdg = getenv('XDG_DATA_HOME');
+        if (is_string($xdg) && $xdg !== '') {
+            $candidates[] = rtrim($xdg, '/') . '/dbadmin/storage-' . $hash;
+        }
+        if (is_dir('/var/tmp') && is_writable('/var/tmp')) {
+            $candidates[] = '/var/tmp/unified-dbadmin-' . $hash;
+        }
+    }
+    $candidates[] = rtrim(sys_get_temp_dir(), '/\\') . '/unified-dbadmin-' . $hash;
+
+    foreach ($candidates as $cand) {
+        if (!is_dir($cand . '/connections')) {
+            @mkdir($cand . '/connections', 0700, true);
+            @chmod($cand, 0700);
+            @chmod($cand . '/connections', 0700);
+        }
+        if (is_dir($cand . '/connections') && is_writable($cand . '/connections')) {
+            return $cand;
+        }
+    }
+
+    return $localStorage;
+})();
+
 return [
     'app_name' => 'Unified DB Admin',
     'version' => '1.0.0',
@@ -33,12 +87,12 @@ return [
         'idle_timeout' => 3600,
     ],
     'paths' => [
-        'root' => dirname(__DIR__),
-        'views' => dirname(__DIR__) . '/resources/views',
-        'storage' => dirname(__DIR__) . '/storage',
-        'logs' => dirname(__DIR__) . '/storage/logs',
-        'connections' => dirname(__DIR__) . '/storage/connections',
-        'tmp' => dirname(__DIR__) . '/storage/tmp',
+        'root' => $rootDir,
+        'views' => $rootDir . '/resources/views',
+        'storage' => $storageDir,
+        'logs' => $storageDir . '/logs',
+        'connections' => $storageDir . '/connections',
+        'tmp' => $storageDir . '/tmp',
     ],
     'protected_databases' => [
         'mariadb' => ['information_schema', 'mysql', 'performance_schema', 'sys'],

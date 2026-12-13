@@ -53,6 +53,9 @@ $vault->saveProfile([
 ], '');
 $loadedEmpty = $vault->loadSavedProfiles();
 $assert($vault->decryptPassword($loadedEmpty['test-empty']) === '', 'Vault decrypted empty password matches');
+
+$cfg = require __DIR__ . '/../config/app.php';
+$assert(!empty($cfg['paths']['connections']) && is_dir($cfg['paths']['connections']) && is_writable($cfg['paths']['connections']), 'Resolved connections storage directory is writable');
 foreach (glob($tmpVaultDir . '/*') ?: [] as $f) {
     @unlink($f);
 }

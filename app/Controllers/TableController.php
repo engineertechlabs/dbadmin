@@ -38,25 +38,36 @@ final class TableController extends BaseController
             $filters[] = ['column' => $filterCol, 'operator' => $filterOp, 'value' => $filterVal];
         }
 
-        $structure = $driver->getTableStructure($ctx['database'], $ctx['table'], $schema);
+        $dbUrl = $this->url('/database', [
+            'server' => $ctx['serverId'], 'db' => $ctx['database'], 'schema' => $ctx['schema'],
+        ]);
+        try {
+            $structure = $driver->getTableStructure($ctx['database'], $ctx['table'], $schema);
+        } catch (\Throwable $e) {
+            $this->flash('danger', "Unable to inspect '{$ctx['table']}': " . $e->getMessage());
+            return Response::redirect($dbUrl);
+        }
         if (empty($structure)) {
             $this->flash('danger', "Table or view '{$ctx['table']}' was not found.");
-            return Response::redirect($this->url('/database', [
-                'server' => $ctx['serverId'], 'db' => $ctx['database'], 'schema' => $ctx['schema'],
-            ]));
+            return Response::redirect($dbUrl);
         }
         $primaryKeys = array_values(array_map(
             static fn (array $c): string => (string) $c['name'],
             array_filter($structure, static fn (array $c): bool => !empty($c['is_primary']))
         ));
 
-        $data = $driver->getTableData($ctx['database'], $ctx['table'], [
-            'limit' => $limit,
-            'offset' => $offset,
-            'sort' => $sort,
-            'dir' => $dir,
-            'filters' => $filters,
-        ], $schema);
+        try {
+            $data = $driver->getTableData($ctx['database'], $ctx['table'], [
+                'limit' => $limit,
+                'offset' => $offset,
+                'sort' => $sort,
+                'dir' => $dir,
+                'filters' => $filters,
+            ], $schema);
+        } catch (\Throwable $e) {
+            $this->flash('danger', "Unable to browse '{$ctx['table']}': " . $e->getMessage());
+            $data = ['rows' => [], 'total' => 0, 'limit' => $limit, 'offset' => $offset, 'duration_ms' => 0];
+        }
 
         return $this->renderPage('table/browse', [
             'title' => $ctx['table'] . ' — Browse',
@@ -83,15 +94,25 @@ final class TableController extends BaseController
             return $driver;
         }
         $schema = $driver->supportsSchemas() ? ($ctx['schema'] ?: 'public') : null;
+        $dbUrl = $this->url('/database', [
+            'server' => $ctx['serverId'], 'db' => $ctx['database'], 'schema' => $ctx['schema'],
+        ]);
+
+        try {
+            $structure = $driver->getTableStructure($ctx['database'], $ctx['table'], $schema);
+        } catch (\Throwable $e) {
+            $this->flash('danger', "Unable to inspect structure of '{$ctx['table']}': " . $e->getMessage());
+            return Response::redirect($dbUrl);
+        }
 
         return $this->renderPage('table/structure', [
             'title' => $ctx['table'] . ' — Structure',
-            'structure' => $driver->getTableStructure($ctx['database'], $ctx['table'], $schema),
-            'indexes' => $driver->getTableIndexes($ctx['database'], $ctx['table'], $schema),
-            'constraints' => $driver->getTableConstraints($ctx['database'], $ctx['table'], $schema),
-            'foreignKeys' => $driver->getForeignKeys($ctx['database'], $ctx['table'], $schema),
-            'tables' => $driver->listTables($ctx['database'], $schema),
-            'createSql' => $driver->getTableCreateSql($ctx['database'], $ctx['table'], $schema),
+            'structure' => $structure,
+            'indexes' => $this->safeCall(fn () => $driver->getTableIndexes($ctx['database'], $ctx['table'], $schema), [], 'indexes'),
+            'constraints' => $this->safeCall(fn () => $driver->getTableConstraints($ctx['database'], $ctx['table'], $schema), [], 'constraints'),
+            'foreignKeys' => $this->safeCall(fn () => $driver->getForeignKeys($ctx['database'], $ctx['table'], $schema), [], 'foreign keys'),
+            'tables' => $this->safeCall(fn () => $driver->listTables($ctx['database'], $schema), [], 'tables'),
+            'createSql' => $this->safeCall(fn () => $driver->getTableCreateSql($ctx['database'], $ctx['table'], $schema), '', 'CREATE SQL'),
             'driverName' => $driver->getDriverName(),
         ], $ctx, 'structure', 'table');
     }
@@ -807,7 +828,7 @@ final class TableController extends BaseController
 
         return $this->renderPage('table/triggers', [
             'title' => $ctx['table'] . ' — Triggers',
-            'triggers' => $driver->listTriggers($ctx['database'], $ctx['table'], $schema),
+            'triggers' => $this->safeCall(fn () => $driver->listTriggers($ctx['database'], $ctx['table'], $schema), [], 'triggers'),
             'driverName' => $driver->getDriverName(),
         ], $ctx, 'triggers', 'table');
     }

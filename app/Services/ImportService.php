@@ -195,6 +195,9 @@ final class ImportService
         if (preg_match('/<!(?:DOCTYPE|ENTITY)\b/i', $raw)) {
             throw new \InvalidArgumentException('XML DOCTYPE/ENTITY declarations are rejected for XXE protection.');
         }
+        if (!function_exists('simplexml_load_string') || !function_exists('libxml_use_internal_errors')) {
+            throw new \RuntimeException('PHP SimpleXML/LibXML extensions (php-xml) are required for XML import.');
+        }
 
         $prevUseErrors = libxml_use_internal_errors(true);
         $xml = simplexml_load_string($raw, 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOCDATA);

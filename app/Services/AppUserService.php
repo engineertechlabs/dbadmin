@@ -142,10 +142,13 @@ final class AppUserService
     private function writeRaw(array $data): void
     {
         $dir = dirname($this->filePath);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0770, true);
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
+            throw new \RuntimeException("Unable to create app users directory: {$dir}");
         }
-        file_put_contents($this->filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
+        $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        if ($encoded === false || @file_put_contents($this->filePath, $encoded, LOCK_EX) === false) {
+            throw new \RuntimeException("Unable to write app users file: {$this->filePath}");
+        }
         @chmod($this->filePath, 0660);
     }
 }

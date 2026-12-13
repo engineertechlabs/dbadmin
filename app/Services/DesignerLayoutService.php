@@ -88,10 +88,13 @@ final class DesignerLayoutService
         ];
 
         $dir = dirname($this->filePath);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0770, true);
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
+            throw new \RuntimeException("Unable to create designer layout directory: {$dir}");
         }
-        file_put_contents($this->filePath, json_encode($all, JSON_PRETTY_PRINT), LOCK_EX);
+        $encoded = json_encode($all, JSON_PRETTY_PRINT);
+        if ($encoded === false || @file_put_contents($this->filePath, $encoded, LOCK_EX) === false) {
+            throw new \RuntimeException("Unable to write designer layout file: {$this->filePath}");
+        }
         @chmod($this->filePath, 0660);
     }
 

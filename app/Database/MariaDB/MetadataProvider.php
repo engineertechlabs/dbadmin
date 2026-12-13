@@ -83,17 +83,30 @@ final class MetadataProvider
 
     public function listFunctions(string $database): array
     {
-        $stmt = $this->pdo->prepare(<<<'SQL'
-            SELECT
-                ROUTINE_NAME AS name,
-                ROUTINE_TYPE AS routine_type,
-                DTD_IDENTIFIER AS return_type
-            FROM information_schema.ROUTINES
-            WHERE ROUTINE_SCHEMA = :db
-            ORDER BY ROUTINE_TYPE, ROUTINE_NAME
-        SQL);
-        $stmt->execute([':db' => $database]);
-        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->pdo->prepare(<<<'SQL'
+                SELECT
+                    ROUTINE_NAME AS name,
+                    ROUTINE_TYPE AS routine_type,
+                    DTD_IDENTIFIER AS return_type
+                FROM information_schema.ROUTINES
+                WHERE ROUTINE_SCHEMA = :db
+                ORDER BY ROUTINE_TYPE, ROUTINE_NAME
+            SQL);
+            $stmt->execute([':db' => $database]);
+            return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\PDOException $e) {
+            // Fallback for XAMPP/upgraded MariaDB where mysql.proc has not run mysql_upgrade yet (error 1558)
+            try {
+                $fallback = $this->pdo->prepare(
+                    'SELECT name, type AS routine_type, returns AS return_type FROM mysql.proc WHERE db = :db ORDER BY type, name'
+                );
+                $fallback->execute([':db' => $database]);
+                return $fallback->fetchAll(\PDO::FETCH_ASSOC);
+            } catch (\Throwable) {
+                return [];
+            }
+        }
     }
 
     public function getTableStructure(string $database, string $table): array

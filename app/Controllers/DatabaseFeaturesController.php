@@ -25,7 +25,7 @@ final class DatabaseFeaturesController extends BaseController
             return $driver;
         }
         $schema = $driver->supportsSchemas() ? ($ctx['schema'] ?: 'public') : null;
-        $tables = $driver->listTables($ctx['database'], $schema);
+        $tables = $this->safeCall(fn () => $driver->listTables($ctx['database'], $schema), [], 'tables');
 
         $term = (string) $request->query('q', '');
         $selectedTables = (array) $request->query('tables', []);
@@ -34,7 +34,11 @@ final class DatabaseFeaturesController extends BaseController
         $results = null;
 
         if ($term !== '') {
-            $results = $driver->searchDatabase($ctx['database'], $term, $selectedTables, $mode, $caseSensitive, $schema);
+            $results = $this->safeCall(
+                fn () => $driver->searchDatabase($ctx['database'], $term, $selectedTables, $mode, $caseSensitive, $schema),
+                [],
+                'database search'
+            );
         }
 
         return $this->renderPage('database/search', [
@@ -57,10 +61,10 @@ final class DatabaseFeaturesController extends BaseController
             return $driver;
         }
         $schema = $driver->supportsSchemas() ? ($ctx['schema'] ?: 'public') : null;
-        $tables = $driver->listTables($ctx['database'], $schema);
+        $tables = $this->safeCall(fn () => $driver->listTables($ctx['database'], $schema), [], 'tables');
 
         $targetTable = trim((string) ($request->input('qb_table') ?: ($tables[0]['name'] ?? '')));
-        $columns = $targetTable !== '' ? $driver->getTableStructure($ctx['database'], $targetTable, $schema) : [];
+        $columns = $targetTable !== '' ? $this->safeCall(fn () => $driver->getTableStructure($ctx['database'], $targetTable, $schema), [], 'table columns') : [];
         $validColNames = array_column($columns, 'name');
 
         $selectedCols = (array) $request->input('qb_cols', []);
@@ -139,7 +143,7 @@ final class DatabaseFeaturesController extends BaseController
         }
         return $this->renderPage('database/operations', [
             'title' => $ctx['database'] . ' — Operations',
-            'dbInfo' => $driver->getDatabaseInfo($ctx['database']),
+            'dbInfo' => $this->safeCall(fn () => $driver->getDatabaseInfo($ctx['database']), [], 'database info'),
             'driverName' => $driver->getDriverName(),
             'capabilities' => $driver->getCapabilities(),
         ], $ctx, 'operations', 'database');
@@ -178,7 +182,7 @@ final class DatabaseFeaturesController extends BaseController
         $schema = $driver->supportsSchemas() ? ($ctx['schema'] ?: 'public') : null;
         return $this->renderPage('database/routines', [
             'title' => $ctx['database'] . ' — Routines',
-            'routines' => $driver->listDatabaseRoutines($ctx['database'], $schema),
+            'routines' => $this->safeCall(fn () => $driver->listDatabaseRoutines($ctx['database'], $schema), [], 'routines'),
             'driverName' => $driver->getDriverName(),
             'capabilities' => $driver->getCapabilities(),
         ], $ctx, 'routines', 'database');
@@ -217,7 +221,7 @@ final class DatabaseFeaturesController extends BaseController
         }
         return $this->renderPage('database/events', [
             'title' => $ctx['database'] . ' — Events',
-            'events' => $driver->listDatabaseEvents($ctx['database']),
+            'events' => $this->safeCall(fn () => $driver->listDatabaseEvents($ctx['database']), [], 'events'),
             'driverName' => $driver->getDriverName(),
             'capabilities' => $driver->getCapabilities(),
         ], $ctx, 'events', 'database');
@@ -279,7 +283,7 @@ final class DatabaseFeaturesController extends BaseController
         $schema = $driver->supportsSchemas() ? ($ctx['schema'] ?: 'public') : null;
         return $this->renderPage('database/triggers', [
             'title' => $ctx['database'] . ' — Triggers',
-            'triggers' => $driver->listDatabaseTriggers($ctx['database'], $schema),
+            'triggers' => $this->safeCall(fn () => $driver->listDatabaseTriggers($ctx['database'], $schema), [], 'triggers'),
             'capabilities' => $driver->getCapabilities(),
         ], $ctx, 'triggers', 'database');
     }
@@ -343,7 +347,11 @@ final class DatabaseFeaturesController extends BaseController
             return $driver;
         }
         $schema = $driver->supportsSchemas() ? ($ctx['schema'] ?: 'public') : null;
-        $graph = $driver->getDatabaseRelationships($ctx['database'], $schema);
+        $graph = $this->safeCall(
+            fn () => $driver->getDatabaseRelationships($ctx['database'], $schema),
+            ['tables' => [], 'foreign_keys' => []],
+            'database relationships'
+        );
         $validTables = array_column($graph['tables'] ?? [], 'name');
 
         $layoutSvc = new DesignerLayoutService($this->config['paths']['connections']);

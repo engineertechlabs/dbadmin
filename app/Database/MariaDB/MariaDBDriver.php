@@ -682,19 +682,32 @@ final class MariaDBDriver implements DatabaseDriverInterface
     public function listDatabaseRoutines(string $database, ?string $schema = null): array
     {
         $this->connect();
-        $stmt = $this->pdo->prepare(<<<'SQL'
-            SELECT
-                ROUTINE_NAME AS name,
-                ROUTINE_TYPE AS type,
-                DTD_IDENTIFIER AS return_type,
-                ROUTINE_DEFINITION AS definition,
-                DEFINER AS definer
-            FROM information_schema.ROUTINES
-            WHERE ROUTINE_SCHEMA = :db
-            ORDER BY ROUTINE_TYPE, ROUTINE_NAME
-        SQL);
-        $stmt->execute([':db' => $database]);
-        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->pdo->prepare(<<<'SQL'
+                SELECT
+                    ROUTINE_NAME AS name,
+                    ROUTINE_TYPE AS type,
+                    DTD_IDENTIFIER AS return_type,
+                    ROUTINE_DEFINITION AS definition,
+                    DEFINER AS definer
+                FROM information_schema.ROUTINES
+                WHERE ROUTINE_SCHEMA = :db
+                ORDER BY ROUTINE_TYPE, ROUTINE_NAME
+            SQL);
+            $stmt->execute([':db' => $database]);
+            return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\PDOException) {
+            // Fallback for XAMPP/upgraded MariaDB where mysql.proc needs mysql_upgrade (error 1558)
+            try {
+                $fallback = $this->pdo->prepare(
+                    'SELECT name, type, returns AS return_type, body_utf8 AS definition, definer FROM mysql.proc WHERE db = :db ORDER BY type, name'
+                );
+                $fallback->execute([':db' => $database]);
+                return $fallback->fetchAll(\PDO::FETCH_ASSOC);
+            } catch (\Throwable) {
+                return [];
+            }
+        }
     }
 
     public function dropRoutine(string $database, string $name, string $type = 'FUNCTION', ?string $schema = null): void
@@ -707,21 +720,25 @@ final class MariaDBDriver implements DatabaseDriverInterface
     public function listDatabaseEvents(string $database): array
     {
         $this->connect();
-        $stmt = $this->pdo->prepare(<<<'SQL'
-            SELECT
-                EVENT_NAME AS name,
-                EVENT_TYPE AS event_type,
-                EXECUTE_AT AS execute_at,
-                INTERVAL_VALUE AS interval_value,
-                INTERVAL_FIELD AS interval_field,
-                STATUS AS status,
-                EVENT_DEFINITION AS definition
-            FROM information_schema.EVENTS
-            WHERE EVENT_SCHEMA = :db
-            ORDER BY EVENT_NAME
-        SQL);
-        $stmt->execute([':db' => $database]);
-        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->pdo->prepare(<<<'SQL'
+                SELECT
+                    EVENT_NAME AS name,
+                    EVENT_TYPE AS event_type,
+                    EXECUTE_AT AS execute_at,
+                    INTERVAL_VALUE AS interval_value,
+                    INTERVAL_FIELD AS interval_field,
+                    STATUS AS status,
+                    EVENT_DEFINITION AS definition
+                FROM information_schema.EVENTS
+                WHERE EVENT_SCHEMA = :db
+                ORDER BY EVENT_NAME
+            SQL);
+            $stmt->execute([':db' => $database]);
+            return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\PDOException) {
+            return [];
+        }
     }
 
     public function toggleEvent(string $database, string $name, bool $enable): void

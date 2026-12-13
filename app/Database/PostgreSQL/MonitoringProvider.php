@@ -27,7 +27,7 @@ final class MonitoringProvider
         $dbStats = $this->pdo->query(<<<'SQL'
             SELECT
                 COUNT(*) AS db_count,
-                COALESCE(SUM(pg_catalog.pg_database_size(d.datname)), 0) AS total_bytes,
+                COALESCE(SUM(CASE WHEN pg_catalog.has_database_privilege(d.datname, 'CONNECT') THEN pg_catalog.pg_database_size(d.datname) ELSE 0 END), 0) AS total_bytes,
                 COALESCE(SUM(s.blks_hit), 0) AS blks_hit,
                 COALESCE(SUM(s.blks_read), 0) AS blks_read,
                 COALESCE(SUM(s.xact_commit), 0) AS xact_commit,
@@ -143,7 +143,7 @@ final class MonitoringProvider
         $dbs = $this->pdo->query(<<<'SQL'
             SELECT
                 d.datname AS name,
-                pg_catalog.pg_database_size(d.datname) AS total_bytes
+                CASE WHEN pg_catalog.has_database_privilege(d.datname, 'CONNECT') THEN pg_catalog.pg_database_size(d.datname) ELSE 0 END AS total_bytes
             FROM pg_catalog.pg_database d
             WHERE d.datistemplate = false
             ORDER BY total_bytes DESC

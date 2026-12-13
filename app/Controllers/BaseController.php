@@ -60,6 +60,18 @@ abstract class BaseController
         return is_array($flashes) ? $flashes : [];
     }
 
+    protected function safeCall(callable $fn, mixed $default, string $label = ''): mixed
+    {
+        try {
+            return $fn();
+        } catch (\Throwable $e) {
+            if ($label !== '') {
+                $this->flash('warning', "Could not load {$label}: " . $e->getMessage());
+            }
+            return $default;
+        }
+    }
+
     protected function verifyCsrfOrRedirect(Request $request, string $fallbackUrl): ?Response
     {
         if ($this->csrf->verify($request)) {

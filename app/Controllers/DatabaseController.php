@@ -32,12 +32,12 @@ final class DatabaseController extends BaseController
         $activeSchema = $driver->supportsSchemas() ? ($ctx['schema'] ?: 'public') : null;
         $ctx['schema'] = $activeSchema ?? '';
 
-        $tables = $driver->listTables($ctx['database'], $activeSchema);
-        $views = $driver->listViews($ctx['database'], $activeSchema);
-        $matviews = $driver->supportsSchemas() ? $driver->listMaterializedViews($ctx['database'], $activeSchema) : [];
-        $sequences = $driver->supportsSchemas() ? $driver->listSequences($ctx['database'], $activeSchema) : [];
-        $functions = $driver->listFunctions($ctx['database'], $activeSchema);
-        $dbInfo = $driver->getDatabaseInfo($ctx['database']);
+        $tables = $this->safeCall(fn () => $driver->listTables($ctx['database'], $activeSchema), [], 'tables');
+        $views = $this->safeCall(fn () => $driver->listViews($ctx['database'], $activeSchema), [], 'views');
+        $matviews = $driver->supportsSchemas() ? $this->safeCall(fn () => $driver->listMaterializedViews($ctx['database'], $activeSchema), [], 'materialized views') : [];
+        $sequences = $driver->supportsSchemas() ? $this->safeCall(fn () => $driver->listSequences($ctx['database'], $activeSchema), [], 'sequences') : [];
+        $functions = $this->safeCall(fn () => $driver->listFunctions($ctx['database'], $activeSchema), [], 'routines');
+        $dbInfo = $this->safeCall(fn () => $driver->getDatabaseInfo($ctx['database']), [], 'database info');
 
         return $this->renderPage('database/index', [
             'title' => $ctx['database'],

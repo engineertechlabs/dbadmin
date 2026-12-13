@@ -6,12 +6,24 @@
         var rawBase = $('body').attr('data-base-url');
         var baseUrl = (rawBase !== undefined && rawBase !== null) ? rawBase : '/dbadmin';
 
-        // Sidebar collapse toggle
+        // Sidebar collapse toggle (desktop + mobile drawer)
+        function syncCollapserArrow() {
+            if (window.innerWidth <= 768) {
+                $('#pma_navigation_collapser').text($('body').hasClass('nav-open-mobile') ? '←' : '→');
+            } else {
+                $('#pma_navigation_collapser').text($('body').hasClass('nav-collapsed') ? '→' : '←');
+            }
+        }
+        syncCollapserArrow();
         $('#pma_navigation_collapser').on('click', function () {
-            $('body').toggleClass('nav-collapsed');
-            var collapsed = $('body').hasClass('nav-collapsed');
-            $(this).text(collapsed ? '→' : '←');
+            if (window.innerWidth <= 768) {
+                $('body').toggleClass('nav-open-mobile');
+            } else {
+                $('body').toggleClass('nav-collapsed');
+            }
+            syncCollapserArrow();
         });
+        $(window).on('resize', syncCollapserArrow);
 
         // Sidebar drag resizer
         var isResizing = false;
@@ -172,31 +184,55 @@
             }
         });
 
-        // Editor height selector (presets + custom pixel input)
-        function applyEditorHeight(px) {
+        // Editor height selector (presets + custom pixel input, persisted in localStorage)
+        function applyEditorHeight(px, modeToSave) {
             var h = Math.max(120, Math.min(1200, parseInt(px, 10) || 380));
             if (window.udaCodeMirror) {
                 window.udaCodeMirror.setSize(null, h);
             }
             $('.uda-sql-columns-list').css('max-height', h + 'px');
+            if (modeToSave) {
+                try {
+                    window.localStorage.setItem('uda_sql_editor_height_mode', modeToSave);
+                    window.localStorage.setItem('uda_sql_editor_height_px', String(h));
+                } catch (e) {}
+            }
         }
+        (function restoreSavedEditorHeight() {
+            var $sel = $('#uda_sql_height');
+            if (!$sel.length) return;
+            try {
+                var savedMode = window.localStorage.getItem('uda_sql_editor_height_mode');
+                var savedPx = parseInt(window.localStorage.getItem('uda_sql_editor_height_px') || '', 10);
+                if (!savedMode) return;
+                if (savedMode === 'custom') {
+                    var customH = (!isNaN(savedPx) && savedPx >= 120) ? Math.max(120, Math.min(1200, savedPx)) : 380;
+                    $sel.val('custom');
+                    $('#uda_sql_height_custom').val(customH).show();
+                    applyEditorHeight(customH);
+                } else if ($sel.find('option[value="' + savedMode + '"]').length) {
+                    $sel.val(savedMode);
+                    $('#uda_sql_height_custom').hide();
+                    applyEditorHeight(parseInt(savedMode, 10) || 380);
+                }
+            } catch (e) {}
+        })();
         $('#uda_sql_height').on('change', function () {
             var val = $(this).val();
             var $custom = $('#uda_sql_height_custom');
             if (val === 'custom') {
                 $custom.show().focus().select();
-                if ($custom.val()) {
-                    applyEditorHeight($custom.val());
-                }
+                var customPx = parseInt($custom.val(), 10) || 380;
+                applyEditorHeight(customPx, 'custom');
                 return;
             }
             $custom.hide();
-            applyEditorHeight(val);
+            applyEditorHeight(val, String(val));
         });
         $('#uda_sql_height_custom').on('input change', function () {
             var raw = parseInt($(this).val(), 10);
             if (!isNaN(raw) && raw >= 120) {
-                applyEditorHeight(raw);
+                applyEditorHeight(raw, 'custom');
             }
         });
 

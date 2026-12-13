@@ -545,5 +545,29 @@ $renderPager = static function (int $currentPage, int $totalPages, int $totalRow
             showBtns[j].textContent = 'Show query box';
         }
     }
+
+    try {
+        var hMode = window.localStorage.getItem('uda_sql_editor_height_mode');
+        var hPx = parseInt(window.localStorage.getItem('uda_sql_editor_height_px') || '', 10);
+        var hSel = document.getElementById('uda_sql_height');
+        var hCustom = document.getElementById('uda_sql_height_custom');
+        var colList = document.getElementById('uda_sql_columns_list');
+        if (hSel && hMode) {
+            var validModes = ['220', '300', '380', '460', '600', 'custom'];
+            if (validModes.indexOf(hMode) !== -1) {
+                hSel.value = hMode;
+                if (hMode === 'custom' && hCustom) {
+                    var clamped = (!isNaN(hPx) && hPx >= 120) ? Math.max(120, Math.min(1200, hPx)) : 380;
+                    hCustom.value = String(clamped);
+                    hCustom.style.display = 'inline-block';
+                    if (colList) colList.style.maxHeight = clamped + 'px';
+                } else {
+                    var presetPx = parseInt(hMode, 10) || 380;
+                    if (hCustom) hCustom.style.display = 'none';
+                    if (colList) colList.style.maxHeight = presetPx + 'px';
+                }
+            }
+        }
+    } catch (e) {}
 })();
 </script>

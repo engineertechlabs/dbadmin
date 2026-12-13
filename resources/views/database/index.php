@@ -86,7 +86,7 @@ $dbSizeStr = $dbSizeBytes >= 1048576
 </fieldset>
 <?php endif; ?>
 
-<div id="tableslistcontainer">
+<div id="tableslistcontainer" class="table-responsive">
     <table class="table table-striped table-hover table-sm w-100 data">
         <thead>
         <tr>
@@ -205,6 +205,7 @@ $dbSizeStr = $dbSizeBytes >= 1048576
             <label class="fw-bold mb-0">Table name:</label>
             <input type="text" name="table_name" class="form-control form-control-sm" style="width:220px;" required>
         </div>
+        <div class="table-responsive">
         <table class="table table-sm w-auto" id="uda_create_table_grid">
             <thead>
             <tr>
@@ -219,9 +220,9 @@ $dbSizeStr = $dbSizeBytes >= 1048576
             <tbody>
             <?php for ($r = 0; $r < 3; $r++): ?>
                 <tr>
-                    <td><input type="text" name="col_name[]" class="form-control form-control-sm" placeholder="<?= $r === 0 ? 'id' : '' ?>"></td>
-                    <td><input type="text" name="col_type[]" list="uda_type_list" class="form-control form-control-sm" value="<?= $r === 0 ? ($driverName === 'pgsql' ? 'BIGINT' : 'BIGINT UNSIGNED') : 'VARCHAR(255)' ?>"></td>
-                    <td><input type="text" name="col_default[]" class="form-control form-control-sm"></td>
+                    <td><input type="text" name="col_name[]" class="form-control form-control-sm" style="min-width:110px;" placeholder="<?= $r === 0 ? 'id' : '' ?>"></td>
+                    <td><input type="text" name="col_type[]" list="uda_type_list" class="form-control form-control-sm" style="min-width:120px;" value="<?= $r === 0 ? ($driverName === 'pgsql' ? 'BIGINT' : 'BIGINT UNSIGNED') : 'VARCHAR(255)' ?>"></td>
+                    <td><input type="text" name="col_default[]" class="form-control form-control-sm" style="min-width:100px;"></td>
                     <td class="text-center"><input type="checkbox" name="col_nullable[<?= $r ?>]" value="1"></td>
                     <td class="text-center"><input type="checkbox" name="col_primary[<?= $r ?>]" value="1" <?= $r === 0 ? 'checked' : '' ?>></td>
                     <td class="text-center"><input type="checkbox" name="col_identity[<?= $r ?>]" value="1" <?= $r === 0 ? 'checked' : '' ?>></td>
@@ -229,6 +230,7 @@ $dbSizeStr = $dbSizeBytes >= 1048576
             <?php endfor; ?>
             </tbody>
         </table>
+        </div>
         <datalist id="uda_type_list">
             <?php
             $typeOpts = $driverName === 'pgsql'

@@ -17,10 +17,14 @@ final class SqlAssistantService
         'SEELCT' => 'SELECT',
         'DISTNCT' => 'DISTINCT',
         'DISTICT' => 'DISTINCT',
+        'FOM' => 'FROM',
+        'FRM' => 'FROM',
+        'FRON' => 'FROM',
         'FORM' => 'FROM',
         'FRMO' => 'FROM',
         'WHRE' => 'WHERE',
         'WHER' => 'WHERE',
+        'WHR' => 'WHERE',
         'WEHRE' => 'WHERE',
         'GROPU' => 'GROUP',
         'GRUP' => 'GROUP',
@@ -34,12 +38,15 @@ final class SqlAssistantService
         'OFFST' => 'OFFSET',
         'INSRET' => 'INSERT',
         'INSRT' => 'INSERT',
+        'ITNO' => 'INTO',
         'VALUS' => 'VALUES',
         'VLAUES' => 'VALUES',
         'UPADTE' => 'UPDATE',
         'UPDAE' => 'UPDATE',
+        'UPDAT' => 'UPDATE',
         'DELEET' => 'DELETE',
         'DELTE' => 'DELETE',
+        'DELET' => 'DELETE',
         'CREAT' => 'CREATE',
         'TABEL' => 'TABLE',
         'DATABSE' => 'DATABASE',
@@ -103,8 +110,8 @@ final class SqlAssistantService
         // 1. Protect strings, comments, and PostgreSQL dollar-quoted literals
         [$masked, $placeholders] = $this->maskLiteralsAndComments($trimmed, $driverName);
 
-        // 2. Fix common keyword typos outside protected segments
-        $masked = $this->fixKeywordTypos($masked, $changes);
+        // 2. Fix common & contextual keyword typos outside protected segments
+        $masked = $this->fixKeywordTypos($masked, $changes, $tablesMap);
 
         // 3. Fix common structural syntax glitches (duplicate keywords, trailing comma, ==)
         $masked = $this->fixStructuralSyntax($masked, $changes);
@@ -400,9 +407,9 @@ final class SqlAssistantService
         return strtr($sql, $placeholders);
     }
 
-    private function fixKeywordTypos(string $sql, array &$changes): string
+    private function fixKeywordTypos(string $sql, array &$changes, array $tablesMap = []): string
     {
-        return preg_replace_callback('/\b([A-Za-z]+)\b/', function (array $m) use (&$changes): string {
+        $sql = preg_replace_callback('/\b([A-Za-z]+)\b/', function (array $m) use (&$changes): string {
             $word = $m[1];
             $upper = strtoupper($word);
             if (isset(self::KEYWORD_TYPOS[$upper])) {
@@ -412,6 +419,74 @@ final class SqlAssistantService
             }
             return $word;
         }, $sql) ?? $sql;
+
+        // Contextual fuzzy keyword recovery for unseen typos (e.g. SELECT ... FOMM tbl, ... WHRE ...)
+        $knownIdents = array_keys($tablesMap);
+        foreach ($tablesMap as $cols) {
+            $knownIdents = array_merge($knownIdents, $cols);
+        }
+        $knownLower = array_flip(array_map('strtolower', $knownIdents));
+
+        // Leading statement keyword (SELECT / INSERT / UPDATE / DELETE / CREATE / SHOW / EXPLAIN)
+        $sql = preg_replace_callback('/^\s*([A-Za-z]{3,10})\b/', function (array $m) use ($knownLower, &$changes): string {
+            $word = $m[1];
+            $upper = strtoupper($word);
+            if (in_array($upper, self::SQL_KEYWORDS, true) || isset($knownLower[strtolower($word)])) {
+                return $m[0];
+            }
+            $stmtKeywords = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'SHOW', 'DESCRIBE', 'EXPLAIN'];
+            $maxDist = strlen($upper) <= 3 ? 1 : 2;
+            $match = null;
+            $bestDist = PHP_INT_MAX;
+            foreach ($stmtKeywords as $kw) {
+                $d = levenshtein($upper, $kw);
+                if ($d <= $maxDist && $d < $bestDist) {
+                    $bestDist = $d;
+                    $match = $kw;
+                }
+            }
+            if ($match !== null) {
+                $changes[] = "Fixed statement keyword '{$word}' → '{$match}'.";
+                return str_replace($word, $match, $m[0]);
+            }
+            return $m[0];
+        }, $sql) ?? $sql;
+
+        // Clause keyword between expression/identifier and next identifier/token (e.g., SELECT a, b FOM tbl)
+        $sql = preg_replace_callback(
+            '/(?<=[\w\*\)`"\'])\s+([A-Za-z]{3,9})\s+(?=(__UDA_TOK_\d+__|[A-Za-z_][A-Za-z0-9_]*|\d+)\b)/',
+            function (array $m) use ($knownLower, &$changes): string {
+                $word = $m[1];
+                $nextWord = strtoupper($m[2]);
+                $upper = strtoupper($word);
+                if (in_array($upper, self::SQL_KEYWORDS, true) || isset($knownLower[strtolower($word)]) || str_starts_with($word, '__UDA_TOK_')) {
+                    return $m[0];
+                }
+                // Don't rewrite an implicit column alias immediately preceding FROM/WHERE/etc.
+                if (in_array($nextWord, ['FROM', 'WHERE', 'GROUP', 'ORDER', 'HAVING', 'LIMIT', 'OFFSET', 'JOIN'], true)) {
+                    return $m[0];
+                }
+                $clauseKeywords = ['FROM', 'WHERE', 'GROUP', 'ORDER', 'HAVING', 'LIMIT', 'OFFSET', 'JOIN', 'INNER', 'LEFT', 'RIGHT', 'SET', 'INTO', 'VALUES'];
+                $maxDist = strlen($upper) <= 3 ? 1 : 2;
+                $best = null;
+                $bestDist = PHP_INT_MAX;
+                foreach ($clauseKeywords as $kw) {
+                    $d = levenshtein($upper, $kw);
+                    if ($d <= $maxDist && $d < $bestDist) {
+                        $bestDist = $d;
+                        $best = $kw;
+                    }
+                }
+                if ($best !== null) {
+                    $changes[] = "Fixed clause keyword '{$word}' → '{$best}'.";
+                    return ' ' . $best . ' ';
+                }
+                return $m[0];
+            },
+            $sql
+        ) ?? $sql;
+
+        return $sql;
     }
 
     private function fixStructuralSyntax(string $sql, array &$changes): string

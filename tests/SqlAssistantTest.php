@@ -92,4 +92,11 @@ $assert($res7['sql'] === 'SELECT * FROM `assessments` LIMIT 25;', 'AutoCorrect f
 $res8 = $svc->autoCorrect('SELECT &34 FROM `assessments` LIMIT 25;', 'mariadb', $meta);
 $assert($res8['sql'] === 'SELECT * FROM `assessments` LIMIT 25;', 'AutoCorrect fixes SELECT &34 FROM to SELECT * FROM');
 
+// 12. Real-world clause typos like FOM, FRM, WHR, ST
+$res9 = $svc->autoCorrect('SELECT `id`, `username` FOM `users` WHERE 1;', 'mariadb', $meta);
+$assert($res9['sql'] === 'SELECT `id`, `username` FROM `users` WHERE 1;', 'AutoCorrect fixes FOM to FROM: ' . $res9['sql']);
+
+$res10 = $svc->autoCorrect('SLCT `id` FOMM `users` WHERR `id` = 1;', 'mariadb', $meta);
+$assert($res10['sql'] === 'SELECT `id` FROM `users` WHERE `id` = 1;', 'AutoCorrect fuzzy-fixes SLCT/FOMM/WHERR: ' . $res10['sql']);
+
 echo "All SQL Assistant tests passed.\n";

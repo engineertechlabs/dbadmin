@@ -10,6 +10,7 @@
 /** @var string $createSql */
 /** @var string $driverName */
 ?>
+<div class="table-responsive mb-3">
 <table id="tablestructure" class="table table-striped table-hover table-sm w-100 data">
     <thead>
     <tr>
@@ -81,6 +82,7 @@
     <?php endforeach; ?>
     </tbody>
 </table>
+</div>
 
 <fieldset class="pma-fieldset mb-3">
     <legend><img src="<?= $e($baseUrl) ?>/assets/img/b_column_add.png" alt="" class="icon"> Add column</legend>

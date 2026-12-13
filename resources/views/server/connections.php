@@ -42,6 +42,14 @@
                 </td>
                 <td class="d-flex gap-1">
                     <a class="btn btn-sm btn-primary py-0" href="<?= $e($baseUrl . '/login?server=' . urlencode($id)) ?>">Connect / Login</a>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 uda-conn-edit"
+                            data-id="<?= $e($id) ?>"
+                            data-name="<?= $e($srv['name']) ?>"
+                            data-driver="<?= $e($srv['driver']) ?>"
+                            data-host="<?= $e($srv['host']) ?>"
+                            data-port="<?= $e($srv['port']) ?>"
+                            data-db="<?= $e($srv['default_database'] ?? '') ?>"
+                            data-user="<?= $e($srv['saved_username'] ?? '') ?>">Edit</button>
                     <?php if (!empty($srv['custom'])): ?>
                         <form method="post" action="<?= $e($baseUrl) ?>/connections/remove" class="d-inline"
                               data-confirm="Remove saved connection '<?= $e($srv['name']) ?>'?">
@@ -59,13 +67,17 @@
 </div>
 
 <div id="add-server" class="card<?= !empty($focusNew) ? ' border-primary' : '' ?>">
-    <div class="card-header py-2 fw-bold">Add / Save Connection Profile</div>
+    <div class="card-header py-2 fw-bold d-flex justify-content-between align-items-center">
+        <span id="uda_conn_form_title">Add / Edit Connection Profile</span>
+        <button type="button" id="btn_cancel_conn_edit" class="btn btn-sm btn-outline-secondary py-0" style="display:none;">Cancel Edit</button>
+    </div>
     <div class="card-body">
         <form id="uda_conn_form" method="post" action="<?= $e($baseUrl) ?>/connections/save" class="row g-3">
             <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
+            <input type="hidden" name="id" id="conn_id" value="">
             <div class="col-md-4">
                 <label class="form-label">Connection Name</label>
-                <input type="text" name="name" class="form-control form-control-sm" required placeholder="e.g. Local Analytics PG"<?= !empty($focusNew) ? ' autofocus' : '' ?>>
+                <input type="text" name="name" id="conn_name" class="form-control form-control-sm" required placeholder="e.g. Local Analytics PG"<?= !empty($focusNew) ? ' autofocus' : '' ?>>
             </div>
             <div class="col-md-2">
                 <label class="form-label">Engine</label>
@@ -76,7 +88,7 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Host</label>
-                <input type="text" name="host" class="form-control form-control-sm" value="127.0.0.1" required>
+                <input type="text" name="host" id="conn_host" class="form-control form-control-sm" value="127.0.0.1" required>
             </div>
             <div class="col-md-2">
                 <label class="form-label">Port</label>
@@ -105,6 +117,31 @@
 </div>
 
 <script>
+document.querySelectorAll('.uda-conn-edit').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('conn_id').value = this.dataset.id || '';
+        document.getElementById('conn_name').value = this.dataset.name || '';
+        document.getElementById('conn_driver').value = this.dataset.driver || 'mariadb';
+        document.getElementById('conn_host').value = this.dataset.host || '127.0.0.1';
+        document.getElementById('conn_port').value = this.dataset.port || '3306';
+        document.getElementById('conn_default_db').value = this.dataset.db || '';
+        document.getElementById('conn_username').value = this.dataset.user || (this.dataset.driver === 'pgsql' ? 'postgres' : 'root');
+        var passEl = document.getElementById('conn_password');
+        passEl.value = '';
+        passEl.placeholder = 'Leave blank to keep saved password';
+        document.getElementById('uda_conn_form_title').textContent = 'Edit Connection: ' + (this.dataset.name || '');
+        document.getElementById('btn_cancel_conn_edit').style.display = 'inline-block';
+        document.getElementById('add-server').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.getElementById('conn_name').focus();
+    });
+});
+document.getElementById('btn_cancel_conn_edit').addEventListener('click', function () {
+    document.getElementById('uda_conn_form').reset();
+    document.getElementById('conn_id').value = '';
+    document.getElementById('conn_password').placeholder = 'Empty if no password';
+    document.getElementById('uda_conn_form_title').textContent = 'Add / Edit Connection Profile';
+    this.style.display = 'none';
+});
 document.getElementById('conn_driver').addEventListener('change', function () {
     var isPg = this.value === 'pgsql';
     document.getElementById('conn_port').value = isPg ? '5432' : '3306';

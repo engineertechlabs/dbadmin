@@ -137,7 +137,7 @@ body.nav-collapsed #pma_navigation_collapser {
 /* SQL Editor & Data formatting */
 .CodeMirror {
     border: 1px solid #aaa;
-    height: 220px;
+    height: 380px;
     font-size: 13px;
     background: #fff;
 }
@@ -189,4 +189,347 @@ body.nav-collapsed #pma_navigation_collapser {
 
 .uda-breadcrumb-actions a:hover {
     text-decoration: underline;
+}
+
+/* Redesigned SQL Workspace */
+.uda-sql-card {
+    background: #fff;
+    border: 1px solid #c5cdd6;
+    border-radius: 6px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    margin-bottom: 14px;
+    overflow: hidden;
+}
+
+.uda-sql-header {
+    background: linear-gradient(180deg, #f8fafc 0%, #eef2f6 100%);
+    border-bottom: 1px solid #d0d7de;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.uda-sql-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: #f6f8fa;
+    border-bottom: 1px solid #d8dee4;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.uda-sql-toolbar-bottom {
+    position: static;
+    border-top: 1px solid #d8dee4;
+    border-bottom: 0;
+}
+
+.uda-btn-go {
+    background: #1f7a3e !important;
+    border-color: #196433 !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+    padding: 5px 14px !important;
+    text-shadow: none !important;
+}
+
+.uda-btn-go:hover {
+    background: #186231 !important;
+}
+
+.uda-btn-autocorrect {
+    background: #235a81 !important;
+    border-color: #1b4766 !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+    padding: 5px 12px !important;
+    text-shadow: none !important;
+}
+
+.uda-btn-autocorrect:hover {
+    background: #1a4766 !important;
+}
+
+.uda-sql-findbar {
+    background: #fafbfc;
+    border-bottom: 1px solid #e5e9ee;
+    padding: 9px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.uda-sql-footerbar {
+    background: #f8fafc;
+    border-top: 1px solid #d8dee4;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.uda-sql-card .btn-sm,
+.uda-sql-feedback .btn-sm,
+.result_query .btn-sm {
+    padding: 4px 10px !important;
+    line-height: 1.4 !important;
+    height: auto !important;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.uda-sql-close-btn {
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    background: rgba(255, 255, 255, 0.7);
+    color: inherit;
+    border-radius: 4px;
+    width: 24px;
+    height: 24px;
+    line-height: 20px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 0;
+    cursor: pointer;
+}
+
+.uda-sql-close-btn:hover {
+    background: rgba(0, 0, 0, 0.12);
+}
+
+/* Segmented toggle for Query Output: Full page | Half page */
+.uda-output-toggle {
+    display: inline-flex;
+    border: 1px solid #b5bec7;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.uda-output-opt {
+    border: 0;
+    background: transparent;
+    color: #333;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.uda-output-opt + .uda-output-opt {
+    border-left: 1px solid #b5bec7;
+}
+
+.uda-output-opt:hover {
+    background: #eef2f6;
+}
+
+.uda-output-opt.active {
+    background: #235a81;
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Equal-height Saved Queries & Query History panels with fixed 5-row body + footer pagination */
+.uda-sql-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    margin-bottom: 0;
+}
+
+.uda-sql-panel-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    padding: 8px 10px;
+}
+
+.uda-sql-panel-tablewrap {
+    flex: 1 1 auto;
+    min-height: 175px;
+    overflow-x: auto;
+}
+
+.uda-sql-panel-footer {
+    border-top: 1px solid #d8dee4;
+    padding-top: 8px;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.uda-sql-panel-footer .pagination {
+    margin-bottom: 0;
+}
+
+.uda-sql-feedback {
+    border-radius: 6px;
+    border: 1px solid #d0d7de;
+    margin-bottom: 14px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.uda-sql-feedback-error {
+    border-color: #dc3545;
+    background: #fff5f5;
+}
+
+.uda-sql-feedback-error .uda-sql-feedback-head {
+    background: #f8d7da;
+    color: #842029;
+    border-bottom: 1px solid #f1aeb5;
+}
+
+.uda-sql-feedback-success {
+    border-color: #198754;
+    background: #f4fbf7;
+}
+
+.uda-sql-feedback-success .uda-sql-feedback-head {
+    background: #d1e7dd;
+    color: #0f5132;
+    border-bottom: 1px solid #a3cfbb;
+}
+
+.uda-sql-feedback-info {
+    border-color: #0d6efd;
+    background: #f0f7ff;
+}
+
+.uda-sql-feedback-info .uda-sql-feedback-head {
+    background: #cfe2ff;
+    color: #084298;
+    border-bottom: 1px solid #9ec5fe;
+}
+
+.uda-sql-feedback-head {
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.uda-sql-feedback-body {
+    padding: 10px 12px;
+}
+
+.uda-sql-card .CodeMirror {
+    border: 0;
+    border-radius: 0;
+}
+
+.uda-sql-editor-layout {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+}
+
+.uda-sql-editor-pane {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.uda-sql-columns-panel {
+    width: 245px;
+    flex: 0 0 245px;
+    border-left: 1px solid #d0d7de;
+    background: #fafbfc;
+    display: flex;
+    flex-direction: column;
+}
+
+.uda-sql-columns-head {
+    padding: 5px 8px;
+    background: #eef2f6;
+    border-bottom: 1px solid #d8dee4;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.uda-sql-columns-list {
+    overflow-y: auto;
+    max-height: 380px;
+    padding: 2px 0;
+}
+
+.uda-sql-col-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    padding: 3px 8px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-size: 12px;
+    cursor: pointer;
+    color: #1f2328;
+}
+
+.uda-sql-col-item:hover {
+    background: #e7f0fa;
+    color: #0a3069;
+}
+
+.uda-sql-col-name {
+    font-family: monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.uda-sql-col-type {
+    font-size: 10px;
+    color: #656d76;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.uda-sql-templatebar {
+    background: #fafbfc;
+    border-top: 1px solid #d8dee4;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+@media (max-width: 768px) {
+    .uda-sql-editor-layout {
+        flex-direction: column;
+    }
+    .uda-sql-columns-panel {
+        width: 100%;
+        flex: 0 0 auto;
+        border-left: 0;
+        border-top: 1px solid #d0d7de;
+    }
 }

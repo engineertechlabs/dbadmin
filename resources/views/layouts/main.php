@@ -42,7 +42,7 @@ $qStr = static fn (array $p): string => '?' . http_build_query($p);
     <link rel="stylesheet" type="text/css" href="<?= $e($baseUrl) ?>/assets/js/vendor/codemirror/lib/codemirror.css">
     <link rel="stylesheet" type="text/css" href="<?= $e($baseUrl) ?>/assets/js/vendor/codemirror/addon/hint/show-hint.css">
     <link rel="stylesheet" type="text/css" href="<?= $e($baseUrl) ?>/assets/css/theme.css">
-    <link rel="stylesheet" type="text/css" href="<?= $e($baseUrl) ?>/assets/css/unified.css">
+    <link rel="stylesheet" type="text/css" href="<?= $e($baseUrl) ?>/assets/css/unified.css?v=<?= @filemtime(__DIR__ . '/../../../public/assets/css/unified.css') ?: 1 ?>">
     <title><?= $e(($title ?? 'Unified DB Admin') . ' | Unified DB Admin') ?></title>
 </head>
 <body data-base-url="<?= $e($baseUrl) ?>">
@@ -247,6 +247,6 @@ $qStr = static fn (array $p): string => '?' . http_build_query($p);
 <script src="<?= $e($baseUrl) ?>/assets/js/vendor/codemirror/mode/sql/sql.js"></script>
 <script src="<?= $e($baseUrl) ?>/assets/js/vendor/codemirror/addon/hint/show-hint.js"></script>
 <script src="<?= $e($baseUrl) ?>/assets/js/vendor/codemirror/addon/hint/sql-hint.js"></script>
-<script src="<?= $e($baseUrl) ?>/assets/js/app.js"></script>
+<script src="<?= $e($baseUrl) ?>/assets/js/app.js?v=<?= @filemtime(__DIR__ . '/../../../public/assets/js/app.js') ?: 1 ?>"></script>
 </body>
 </html>

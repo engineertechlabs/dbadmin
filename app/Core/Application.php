@@ -133,6 +133,8 @@ final class Application
         $router->post('/sql/saved/save', [$sql, 'saveQuery']);
         $router->post('/sql/saved/delete', [$sql, 'deleteSavedQuery']);
         $router->get('/sql/hints', [$sql, 'hintsAjax']);
+        $router->post('/sql/autocorrect', [$sql, 'autoCorrectAjax']);
+        $router->post('/sql/fix', [$sql, 'fixQueryAjax']);
         $router->post('/sql/export', [$sql, 'exportResult']);
 
         // Import & Export

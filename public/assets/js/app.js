@@ -3,7 +3,8 @@
     'use strict';
 
     $(function () {
-        var baseUrl = $('body').data('base-url') || '/dbadmin';
+        var rawBase = $('body').attr('data-base-url');
+        var baseUrl = (rawBase !== undefined && rawBase !== null) ? rawBase : '/dbadmin';
 
         // Sidebar collapse toggle
         $('#pma_navigation_collapser').on('click', function () {
@@ -133,21 +134,25 @@
             });
 
             var hDb = $ta.data('db');
+            window.udaHintsTables = {};
             if (hDb) {
                 $.getJSON(baseUrl + '/sql/hints', {
                     server: $ta.data('server'),
                     db: hDb,
                     schema: $ta.data('schema') || ''
                 }, function (res) {
-                    if (res && res.tables && window.udaCodeMirror) {
-                        window.udaCodeMirror.setOption('hintOptions', { tables: res.tables });
+                    if (res && res.tables) {
+                        window.udaHintsTables = res.tables;
+                        if (window.udaCodeMirror) {
+                            window.udaCodeMirror.setOption('hintOptions', { tables: res.tables });
+                        }
                     }
                 });
             }
         }
 
         // Format SQL button (preserves string literals and comments)
-        $('#btn_sql_format').on('click', function () {
+        $(document).on('click', '.uda-sql-format', function () {
             var sql = window.udaCodeMirror ? window.udaCodeMirror.getValue() : $('#sql_editor_textarea').val();
             var tokens = sql.match(/('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|--[^\n]*|\/\*[\s\S]*?\*\/|[^'"/-]+|.)/g) || [];
             var kwRe = /\b(SELECT|FROM|WHERE|GROUP BY|HAVING|ORDER BY|LIMIT|OFFSET|INNER JOIN|LEFT JOIN|RIGHT JOIN|JOIN|ON|INSERT INTO|VALUES|UPDATE|SET|DELETE FROM|UNION ALL|UNION)\b/gi;
@@ -167,11 +172,31 @@
             }
         });
 
-        // Editor height selector
-        $('#uda_sql_height').on('change', function () {
-            var h = parseInt($(this).val(), 10) || 220;
+        // Editor height selector (presets + custom pixel input)
+        function applyEditorHeight(px) {
+            var h = Math.max(120, Math.min(1200, parseInt(px, 10) || 380));
             if (window.udaCodeMirror) {
                 window.udaCodeMirror.setSize(null, h);
+            }
+            $('.uda-sql-columns-list').css('max-height', h + 'px');
+        }
+        $('#uda_sql_height').on('change', function () {
+            var val = $(this).val();
+            var $custom = $('#uda_sql_height_custom');
+            if (val === 'custom') {
+                $custom.show().focus().select();
+                if ($custom.val()) {
+                    applyEditorHeight($custom.val());
+                }
+                return;
+            }
+            $custom.hide();
+            applyEditorHeight(val);
+        });
+        $('#uda_sql_height_custom').on('input change', function () {
+            var raw = parseInt($(this).val(), 10);
+            if (!isNaN(raw) && raw >= 120) {
+                applyEditorHeight(raw);
             }
         });
 
@@ -203,10 +228,389 @@
         });
 
         // Copy SQL editor content
-        $('#btn_sql_copy').on('click', function () {
+        $(document).on('click', '.uda-sql-copy', function () {
             var sql = window.udaCodeMirror ? window.udaCodeMirror.getValue() : $('#sql_editor_textarea').val();
             navigator.clipboard.writeText(sql).then(function () {
                 alert('SQL copied to clipboard.');
+            });
+        });
+
+        // Helper for SQL Assistant feedback banner & phpMyAdmin-style Columns/Templates
+        var prevAssistSql = null;
+        function getEditorSql() {
+            return window.udaCodeMirror ? window.udaCodeMirror.getValue() : ($('#sql_editor_textarea').val() || '');
+        }
+        function setEditorSql(val) {
+            if (window.udaCodeMirror) {
+                window.udaCodeMirror.setValue(val);
+                window.udaCodeMirror.focus();
+            } else {
+                $('#sql_editor_textarea').val(val);
+            }
+        }
+        function insertAtCursor(text) {
+            if (window.udaCodeMirror) {
+                var doc = window.udaCodeMirror.getDoc();
+                doc.replaceSelection(text);
+                window.udaCodeMirror.focus();
+            } else {
+                var ta = document.getElementById('sql_editor_textarea');
+                if (!ta) return;
+                var start = ta.selectionStart || 0;
+                var end = ta.selectionEnd || 0;
+                ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+                ta.selectionStart = ta.selectionEnd = start + text.length;
+                ta.focus();
+            }
+        }
+        function quoteIdent(name, driver) {
+            if (driver === 'pgsql') {
+                return '"' + String(name).replace(/"/g, '""') + '"';
+            }
+            return '`' + String(name).replace(/`/g, '``') + '`';
+        }
+        function getActiveTableAndCols() {
+            var $ta = $('#sql_editor_textarea');
+            var tbl = $('#uda_sql_col_table').val() || $ta.data('table') || '';
+            var cols = [];
+            $('#uda_sql_columns_list .uda-sql-col-item').each(function () {
+                var c = $(this).data('col');
+                if (c) cols.push(String(c));
+            });
+            return { table: tbl, cols: cols };
+        }
+
+        // Click column on right panel to insert quoted identifier at cursor
+        $(document).on('click', '.uda-sql-col-item', function () {
+            var col = $(this).data('col');
+            if (!col) return;
+            var driver = $('#sql_editor_textarea').data('driver') || 'mariadb';
+            insertAtCursor(quoteIdent(col, driver));
+        });
+
+        // Switch table in right-side Columns panel
+        $('#uda_sql_col_table').on('change', function () {
+            var tbl = $(this).val() || '';
+            var $list = $('#uda_sql_columns_list').empty();
+            $('#uda_sql_active_tbl_label').text(tbl ? ('Table: ' + tbl) : 'Generic / selected table');
+
+            if (!tbl) {
+                $list.append('<div class="p-2 text-muted small">Choose a table above to list its columns.</div>');
+                return;
+            }
+            var renderCols = function (cols) {
+                $list.empty();
+                if (!cols || !cols.length) {
+                    $list.append('<div class="p-2 text-muted small">No columns found.</div>');
+                    return;
+                }
+                cols.forEach(function (c) {
+                    var $btn = $('<button type="button" class="uda-sql-col-item"></button>')
+                        .attr('data-col', c)
+                        .attr('title', 'Click to insert ' + c);
+                    $btn.append($('<span class="uda-sql-col-name"></span>').text('« ' + c));
+                    $list.append($btn);
+                });
+            };
+
+            if (window.udaHintsTables && window.udaHintsTables[tbl]) {
+                renderCols(window.udaHintsTables[tbl]);
+                return;
+            }
+            var $ta = $('#sql_editor_textarea');
+            $list.append('<div class="p-2 text-muted small">Loading columns...</div>');
+            $.getJSON(baseUrl + '/sql/hints', {
+                server: $ta.data('server'),
+                db: $ta.data('db'),
+                schema: $ta.data('schema') || ''
+            }, function (res) {
+                if (res && res.tables) {
+                    window.udaHintsTables = res.tables;
+                    renderCols(res.tables[tbl] || []);
+                } else {
+                    $list.html('<div class="p-2 text-muted small">Unable to load columns.</div>');
+                }
+            });
+        });
+
+        // phpMyAdmin-style SQL query template buttons (SELECT *, SELECT, INSERT, UPDATE, DELETE, COUNT(*))
+        $(document).on('click', '.uda-sql-template-btn', function () {
+            var tpl = $(this).data('template');
+            var $ta = $('#sql_editor_textarea');
+            var driver = $ta.data('driver') || 'mariadb';
+            var schema = $ta.data('schema') || 'public';
+            var info = getActiveTableAndCols();
+            var tblName = info.table || 'table_name';
+            var qTbl = driver === 'pgsql'
+                ? quoteIdent(schema, 'pgsql') + '.' + quoteIdent(tblName, 'pgsql')
+                : quoteIdent(tblName, 'mariadb');
+            var cols = info.cols.length ? info.cols : ['col1', 'col2'];
+            var qCols = cols.map(function (c) { return quoteIdent(c, driver); });
+            var whereTrue = driver === 'pgsql' ? 'true' : '1';
+            var whereFalse = driver === 'pgsql' ? 'false' : '0';
+            var sqlOut = '';
+
+            if (tpl === 'select_star') {
+                sqlOut = 'SELECT * FROM ' + qTbl + ' WHERE ' + whereTrue + ';';
+            } else if (tpl === 'select') {
+                sqlOut = 'SELECT ' + qCols.join(', ') + ' FROM ' + qTbl + ' WHERE ' + whereTrue + ';';
+            } else if (tpl === 'insert') {
+                var vals = cols.map(function (c, idx) { return '[value-' + (idx + 1) + ']'; });
+                sqlOut = 'INSERT INTO ' + qTbl + ' (' + qCols.join(', ') + ') VALUES (' + vals.join(', ') + ');';
+            } else if (tpl === 'update') {
+                var sets = qCols.map(function (qc, idx) { return qc + ' = [value-' + (idx + 1) + ']'; });
+                sqlOut = 'UPDATE ' + qTbl + ' SET ' + sets.join(', ') + ' WHERE ' + whereTrue + ';';
+            } else if (tpl === 'delete') {
+                sqlOut = 'DELETE FROM ' + qTbl + ' WHERE ' + whereFalse + ';';
+            } else if (tpl === 'count') {
+                sqlOut = 'SELECT COUNT(*) AS total FROM ' + qTbl + ';';
+            }
+
+            if (sqlOut) {
+                setEditorSql(sqlOut);
+            }
+        });
+        function showAssistantBanner(kind, title, items, warnings, canUndo) {
+            var $banner = $('#uda_sql_assistant_banner');
+            $banner.removeClass('uda-sql-feedback-info uda-sql-feedback-success uda-sql-feedback-error')
+                .addClass('uda-sql-feedback-' + kind);
+            $('#uda_sql_assistant_title').text(title);
+            $('#btn_sql_undo_assist').toggle(!!canUndo);
+            var $body = $('#uda_sql_assistant_body').empty();
+            if (items && items.length) {
+                var $ul = $('<ul class="mb-1 ps-3 small"></ul>');
+                items.forEach(function (txt) {
+                    $ul.append($('<li></li>').text(txt));
+                });
+                $body.append($ul);
+            }
+            if (warnings && warnings.length) {
+                var $w = $('<div class="small text-warning-emphasis mt-1"></div>');
+                warnings.forEach(function (txt) {
+                    $w.append($('<div></div>').text('Warning: ' + txt));
+                });
+                $body.append($w);
+            }
+            $banner.show();
+        }
+
+        $('#btn_sql_dismiss_assist').on('click', function () {
+            $('#uda_sql_assistant_banner').hide();
+        });
+
+        $('#btn_sql_undo_assist').on('click', function () {
+            if (prevAssistSql !== null) {
+                setEditorSql(prevAssistSql);
+                prevAssistSql = null;
+                $('#uda_sql_assistant_banner').hide();
+            }
+        });
+
+        // Auto Correct SQL button (dialect + schema aware)
+        $(document).on('click', '.uda-sql-autocorrect', function () {
+            var $btns = $('.uda-sql-autocorrect');
+            var $ta = $('#sql_editor_textarea');
+            var sql = getEditorSql();
+            var csrf = $(this).data('csrf') || '';
+            var origText = $(this).text();
+            $btns.prop('disabled', true).text('Checking...');
+
+            $.ajax({
+                url: baseUrl + '/sql/autocorrect',
+                method: 'POST',
+                headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+                data: {
+                    _csrf: csrf,
+                    server: $ta.data('server') || '',
+                    db: $ta.data('db') || '',
+                    schema: $ta.data('schema') || '',
+                    sql: sql
+                }
+            }).done(function (res) {
+                if (!res || !res.ok) {
+                    showAssistantBanner('error', 'Auto Correct Failed', [(res && res.error) || 'Unable to analyze SQL.'], [], false);
+                    return;
+                }
+                if (res.changed) {
+                    prevAssistSql = sql;
+                    setEditorSql(res.sql);
+                    showAssistantBanner(
+                        res.valid === false ? 'info' : 'success',
+                        'Auto Correct applied (' + (res.driver === 'pgsql' ? 'PostgreSQL' : 'MariaDB/MySQL') + ')',
+                        res.changes && res.changes.length ? res.changes : ['Query normalized for target server.'],
+                        res.warnings || [],
+                        true
+                    );
+                } else if (res.valid === false) {
+                    showAssistantBanner(
+                        'error',
+                        'SQL Issue Detected (' + (res.driver === 'pgsql' ? 'PostgreSQL' : 'MariaDB/MySQL') + ')',
+                        ['Could not automatically repair this query. See the engine error below:'],
+                        res.warnings || [],
+                        false
+                    );
+                } else {
+                    showAssistantBanner(
+                        'info',
+                        'Auto Correct (' + (res.driver === 'pgsql' ? 'PostgreSQL' : 'MariaDB/MySQL') + ')',
+                        ['No syntax or dialect issues found — query looks good.'],
+                        res.warnings || [],
+                        false
+                    );
+                }
+            }).fail(function (xhr) {
+                var err = (xhr.responseJSON && xhr.responseJSON.error) || 'Request failed.';
+                showAssistantBanner('error', 'Auto Correct Error', [err], [], false);
+            }).always(function () {
+                $btns.prop('disabled', false).text(origText);
+            });
+        });
+
+        // Fix the Query button inside SQL Error card
+        $('#btn_sql_fix_error').on('click', function () {
+            var $btn = $(this);
+            var $ta = $('#sql_editor_textarea');
+            var sql = getEditorSql();
+            var errMsg = $btn.data('error') || $('#uda_sql_error_text').text() || '';
+            var csrf = $btn.data('csrf') || '';
+            var origText = $btn.text();
+            $btn.prop('disabled', true).text('Fixing...');
+
+            $.ajax({
+                url: baseUrl + '/sql/fix',
+                method: 'POST',
+                headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+                data: {
+                    _csrf: csrf,
+                    server: $ta.data('server') || '',
+                    db: $ta.data('db') || '',
+                    schema: $ta.data('schema') || '',
+                    sql: sql,
+                    error: errMsg
+                }
+            }).done(function (res) {
+                if (!res || !res.ok) {
+                    showAssistantBanner('error', 'Fix Query Failed', [(res && res.error) || 'Unable to fix SQL.'], [], false);
+                    return;
+                }
+                if (res.fixed) {
+                    prevAssistSql = sql;
+                    revealQueryBox();
+                    setEditorSql(res.sql);
+                    showAssistantBanner(
+                        'success',
+                        'Query Repaired — Click "Go (Run)" to execute',
+                        res.changes && res.changes.length ? res.changes : [res.explanation],
+                        res.warnings || [],
+                        true
+                    );
+                    $('html, body').animate({ scrollTop: 0 }, 200);
+                } else {
+                    showAssistantBanner(
+                        'info',
+                        'Manual Review Needed',
+                        [res.explanation || 'No automatic fix matched this error.'],
+                        res.warnings || [],
+                        false
+                    );
+                }
+            }).fail(function (xhr) {
+                var err = (xhr.responseJSON && xhr.responseJSON.error) || 'Request failed.';
+                showAssistantBanner('error', 'Fix Query Error', [err], [], false);
+            }).always(function () {
+                $btns.prop('disabled', false).text(origText);
+            });
+        });
+
+        // Query Output mode toggle (Full page | Half page) persisted in localStorage
+        function getSavedOutputMode() {
+            try {
+                var m = window.localStorage.getItem('uda_sql_output_mode');
+                return (m === 'half' || m === 'full') ? m : 'full';
+            } catch (e) {
+                return 'full';
+            }
+        }
+        function revealQueryBox() {
+            var $card = $('#uda_sql_workspace_card');
+            if ($card.length && !$card.is(':visible')) {
+                $card.show();
+                if (window.udaCodeMirror) {
+                    window.udaCodeMirror.refresh();
+                }
+            }
+            $('.uda-btn-show-querybox').text('Hide query box');
+        }
+        function applyOutputMode(mode) {
+            try {
+                window.localStorage.setItem('uda_sql_output_mode', mode);
+            } catch (e) {}
+            $('.uda-output-opt').removeClass('active');
+            $('.uda-output-opt[data-output-mode="' + mode + '"]').addClass('active');
+
+            var $card = $('#uda_sql_workspace_card');
+            var hasOutput = String($card.data('has-output')) === '1'
+                && ($('#uda_sql_error_card').length > 0 || $('#uda_sql_results_section').length > 0);
+            if (!hasOutput) {
+                $card.show();
+                $('.uda-btn-show-querybox').hide();
+                if (window.udaCodeMirror) {
+                    window.udaCodeMirror.refresh();
+                }
+                return;
+            }
+            if (mode === 'full') {
+                $card.hide();
+                $('.uda-btn-show-querybox').text('Show query box').show();
+            } else {
+                $card.show();
+                $('.uda-btn-show-querybox').hide();
+                if (window.udaCodeMirror) {
+                    window.udaCodeMirror.refresh();
+                }
+            }
+        }
+        $(document).on('click', '.uda-output-opt', function () {
+            var mode = $(this).data('output-mode') === 'half' ? 'half' : 'full';
+            applyOutputMode(mode);
+        });
+        $(document).on('click', '.uda-btn-show-querybox', function () {
+            var $card = $('#uda_sql_workspace_card');
+            if ($card.is(':visible')) {
+                $card.hide();
+                $('.uda-btn-show-querybox').text('Show query box');
+            } else {
+                revealQueryBox();
+                $('html, body').animate({ scrollTop: 0 }, 150);
+            }
+        });
+
+        // Dismiss SQL error or executed query result cards
+        $(document).on('click', '.uda-sql-close-btn', function () {
+            var target = $(this).data('dismiss-target');
+            if (target) {
+                $(target).fadeOut(150, function () {
+                    $(this).remove();
+                    if ($('#uda_sql_error_card').length === 0 && $('#uda_sql_results_section').length === 0) {
+                        $('#uda_sql_workspace_card').show();
+                        $('.uda-btn-show-querybox').hide();
+                        if (window.udaCodeMirror) {
+                            window.udaCodeMirror.refresh();
+                        }
+                    }
+                });
+            }
+        });
+
+        // Copy SQL Error text
+        $('#btn_sql_copy_error').on('click', function () {
+            var txt = $('#uda_sql_error_text').text() || '';
+            if (!txt) return;
+            navigator.clipboard.writeText(txt).then(function () {
+                $('#btn_sql_copy_error').text('Copied!');
+                setTimeout(function () {
+                    $('#btn_sql_copy_error').text('Copy Error');
+                }, 1500);
             });
         });
 
@@ -237,12 +641,16 @@
         $(document).on('click', '.uda-history-load', function (e) {
             e.preventDefault();
             var sql = $(this).data('sql') || '';
+            if (typeof revealQueryBox === 'function') {
+                revealQueryBox();
+            }
             if (window.udaCodeMirror) {
                 window.udaCodeMirror.setValue(sql);
                 window.udaCodeMirror.focus();
             } else {
                 $('#sql_editor_textarea').val(sql);
             }
+            $('html, body').animate({ scrollTop: 0 }, 150);
         });
 
         // Copy SQL results table as TSV
